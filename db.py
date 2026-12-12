@@ -48,6 +48,19 @@ MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS idx_pur_h ON purchases(household_id, month)",
     "ALTER TABLE users ADD COLUMN recovery_salt TEXT",
     "ALTER TABLE users ADD COLUMN recovery_hash TEXT",
+    "CREATE TABLE IF NOT EXISTS budget_items(household_id INTEGER NOT NULL, month TEXT NOT NULL, category TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY(household_id, month, category))",
+    "ALTER TABLE purchases ADD COLUMN category TEXT DEFAULT 'أخرى'",
+    "CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, household_id INTEGER, user_id INTEGER, action TEXT, detail TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+]
+
+BUDGET_CATS = [
+    "الطازج واللحوم",
+    "الألبان والمخبوزات",
+    "التموين والأرز",
+    "الفواكه والخضار",
+    "المنظفات والعناية",
+    "المشروبات والقهوة",
+    "أخرى"
 ]
 
 STORES = ["بندة","الدانوب","العثيم","التميمي","لولو"]
@@ -56,7 +69,7 @@ DISTRICTS = {"النسيم":[2.5,3.8,4.5,6.0,7.2],"الصفا":[1.8,4.2,3.0,5.5,
 
 FR, SP, CF, BB, CN, SN = "الفواكه والخضار","البهارات والتوابل","القهوة والمشروبات الساخنة","مستلزمات الأطفال","معلبات وجاهزة","وجبات خفيفة"
 D, G, O, B, F, C, DR = "الألبان والأجبان","التموين والأرز","الزيوت والسمن","المخبوزات","الطازج واللحوم","المنظفات","المشروبات"
-# (صنف, ماركة, حجم, فئة, نوع, كمية شهرية, صحي, سعر أساسي)
+
 CATALOG = [
  ("حليب كامل الدسم","المراعي","1 لتر",D,"weekly",16,"yellow",6.5),("حليب قليل الدسم","المراعي","1 لتر",D,"weekly",0,"green",6.8),
  ("حليب طويل الأجل","نادك","1 لتر",D,"weekly",8,"yellow",6.2),("لبن","المراعي","1 لتر",D,"weekly",8,"green",5.5),
@@ -77,7 +90,6 @@ CATALOG = [
  ("معقم أسطح","ديتول","500 مل",C,"monthly",1,"yellow",18),("مناديل","فاين","كرتون",C,"monthly",2,"yellow",16),
  ("عصير معلب","الصافي","1 لتر",DR,"weekly",4,"red",7.5),("عصير طبيعي بدون سكر","الصافي","1 لتر",DR,"weekly",0,"green",9),
  ("مياه","نوفا","12×600 مل",DR,"weekly",8,"green",9),("مياه","العين","12×600 مل",DR,"weekly",0,"green",8.5),
-
  ("تفاح","طازج","كجم",FR,"weekly",8,"green",8),("برتقال","طازج","كجم",FR,"weekly",8,"green",5),("تمر سكري","تمور القصيم","3 كجم",FR,"monthly",1,"yellow",45),
  ("ليمون","طازج","كجم",FR,"weekly",4,"green",7),("بطاطس","طازج","كجم",FR,"weekly",8,"green",3.5),("بصل","طازج","كجم",FR,"weekly",8,"green",2.5),
  ("جزر","طازج","كجم",FR,"weekly",4,"green",3),("خس","طازج","حبة",FR,"weekly",4,"green",4),
@@ -93,12 +105,15 @@ CATALOG = [
  ("فيليه سمك","طازج","كجم",F,"weekly",4,"green",38),("جبنة كريمي","المراعي","500 جم",D,"weekly",2,"yellow",13),("زبدة","المراعي","200 جم",D,"weekly",2,"red",11),
  ("صابون يدين","ديتول","250 مل",C,"monthly",3,"yellow",9),("أكياس نفايات","فاين","30 كيس",C,"monthly",2,"yellow",8),("معجون أسنان","كولجيت","100 مل",C,"monthly",3,"yellow",9),
 ]
+
 def full(i): return f"{i[1]} {i[0]} {i[2]}"
 ALTS = {("سكر","الأسرة","2 كجم"):None,("حليب كامل الدسم","المراعي","1 لتر"):("حليب قليل الدسم","المراعي","1 لتر"),
         ("خبز توست أبيض","مخبوزات المتجر","600 جم"):("خبز بر أسمر","مخبوزات المتجر","600 جم"),
         ("عصير معلب","الصافي","1 لتر"):("عصير طبيعي بدون سكر","الصافي","1 لتر"),
         ("سمن نباتي","الوليمة","1 كجم"):("زيت زيتون","عافية","500 مل")}
 
+def ensure_catalog(c):
+    names = {full(i) for i in CATALOG}
 def ensure_catalog(c):
     names = {full(i) for i in CATALOG}
     legacy = [r["id"] for r in c.execute("select id,name from products where category is null") if r["name"] not in names]

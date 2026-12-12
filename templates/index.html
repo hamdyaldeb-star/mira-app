@@ -11,17 +11,15 @@ input,select,button{font:inherit}input,select{padding:10px;border:1px solid #bcd
 .card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0001}.small{font-size:13px;color:#567}
 .tag{font-size:12px;padding:2px 7px;border-radius:10px;color:#fff}.green{background:#2e9e5b}.yellow{background:#d9a400}.red{background:#c0392b}
 .hot{background:#fff1d6;color:#a46b00;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}.err{color:#c0392b}.msg{color:var(--g2);font-weight:700}
-/* auth */
 #auth{position:fixed;inset:0;background:linear-gradient(160deg,#0f3d2e,#12a3a0);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;z-index:50}
 #auth .box{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:400px;text-align:center}
 #auth img.lg{height:110px;border-radius:12px}#auth h1{margin:6px 0 0;color:var(--g)}#auth .tg{color:#678;margin:0 0 14px}
 #auth input{width:100%;margin:6px 0;font-size:16px}.seg{display:flex;background:#e6f0ec;border-radius:12px;padding:3px;margin:10px 0}.seg button{flex:1;border:0;background:none;padding:10px;border-radius:10px;cursor:pointer;color:var(--g)}.seg button.on{background:var(--g2);color:#fff}
 .pw{position:relative}.pw button{position:absolute;left:8px;top:12px;border:0;background:none;cursor:pointer;font-size:18px}
-/* shell */
 #app{display:none}header{background:var(--g);color:#fff;padding:8px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:15}
 header img{height:40px;border-radius:8px;background:#fff}header h1{font-size:19px;margin:0}header small{opacity:.8;display:block;font-size:12px}header .sp{flex:1}
 nav{position:fixed;bottom:0;left:0;right:0;height:var(--nav);background:#fff;border-top:1px solid #d5e2dc;display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;background:none;font-size:11px;color:#567;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}nav button b{font-size:20px;font-weight:400}nav button.on{color:var(--g2);font-weight:700}
+nav button{flex:1;border:0;background:none;font-size:12px;color:#567;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}nav button b{font-size:20px;font-weight:400}nav button.on{color:var(--g2);font-weight:700}
 main{max-width:1100px;margin:auto;padding:12px 12px calc(var(--nav) + 90px)}.sec{display:none}.sec.on{display:block}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools input[type=text],.tools #nq{flex:1;min-width:160px}
 details{background:#fff;border-radius:12px;margin:8px 0;box-shadow:0 1px 3px #0001}details>summary{cursor:pointer;padding:13px 14px;font-weight:700;list-style:none;display:flex;align-items:center;gap:6px}
@@ -31,7 +29,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 .qb{display:inline-flex;align-items:center}.qb button{width:36px;height:40px;border:0;border-radius:8px;background:#dbe9e3;cursor:pointer;font-size:20px}.qb input{width:58px;text-align:center;font-size:16px;margin:0 3px}
 tr.off{opacity:.45}tr.chg td:first-child{box-shadow:inset -4px 0 var(--gold)}.net{font-weight:700;color:var(--g2);font-size:17px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.best{outline:3px solid var(--gold)}
-.bar{height:14px;background:#dfe9e5;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--t)}.bar.over i{background:#c0392b}
+.bar{height:12px;background:#dfe9e5;border-radius:8px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--t);transition:width .3s}.bar.warn i{background:#d9a400}.bar.over i{background:#c0392b}
+.bitem{padding:10px 0;border-bottom:1px solid #eef4f1}.bitem:last-child{border:0}
+.brow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:10px 0}.kpi div{background:#f3f8f6;padding:10px 6px;border-radius:10px}.kpi b{display:block;font-size:17px;color:var(--g)}
 .nbar{position:fixed;bottom:var(--nav);left:0;right:0;background:var(--g);color:#fff;padding:8px 12px;display:none;gap:8px;flex-wrap:wrap;align-items:center;z-index:25;padding-bottom:8px}
 .nbar>div{flex:1;min-width:150px;font-size:14px}.nbar.dirty{background:#7a4b00}
 .ndrawer{display:none;position:fixed;bottom:calc(var(--nav) + 64px);left:8px;right:8px;max-height:62vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 -4px 24px #0005;padding:14px;z-index:24}.ndrawer.on{display:block}
@@ -53,21 +54,24 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
  <form id="aForm" onsubmit="return doAuth(event)" autocomplete="on">
   <input id="aName" placeholder="الاسم" autocomplete="name" style="display:none">
   <input id="aEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="email" required>
-  <div class="pw"><input id="aPass" type="password" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="current-password" required minlength="8"><button type="button" onclick="tp()" aria-label="إظهار">👁</button></div>
+  <input id="aCode" placeholder="رمز التحقق (6 أرقام)" inputmode="numeric" maxlength="6" style="display:none;text-align:center;letter-spacing:4px" dir="ltr">
+  <div class="pw" id="pwWrap"><input id="aPass" type="password" placeholder="كلمة المرور (10 أحرف على الأقل)" autocomplete="current-password" required minlength="10"><button type="button" onclick="tp()" aria-label="إظهار">👁</button></div>
   <input id="aInv" placeholder="رمز دعوة الأسرة (اختياري)" style="display:none;text-transform:uppercase">
   <input id="aRec" placeholder="رمز الاستعادة (XXXX-XXXX-XXXX-XXXX)" style="display:none;text-transform:uppercase" dir="ltr">
-  <p id="aErr" class="err" role="alert"></p>
+  <p id="aErr" class="err" role="alert"></p><p id="aOk" class="msg"></p>
   <button class="btn" id="aBtn" style="width:100%">دخول</button>
-  <p class="small"><a href="#" id="aForgot" onclick="authMode(mode=='reset'?'login':'reset');return false">نسيت كلمة المرور؟</a></p>
+  <p class="small"><a href="#" id="aForgot" onclick="authMode(mode=='login'?'forgot':'login');return false">نسيت كلمة المرور؟</a></p>
+  <p class="small" id="aAltReset" style="display:none"><a href="#" onclick="authMode(mode=='reset'?'forgot':'reset');return false">استخدام رمز الاستعادة الاحتياطي (16 حرفاً)</a></p>
  </form>
  <p class="small">بتسجيلك توافق على <a href="/terms">الشروط</a> و<a href="/privacy">الخصوصية</a></p>
  <p class="small">© 2026 {{OWNER}}</p></div></div>
 
 <div id="rcModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:70;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:420px;text-align:center">
- <h3>🔐 رمز الاستعادة الخاص بك</h3><p class="small">احفظه في مكان آمن. يُستخدم مرة واحدة لتعيين كلمة مرور جديدة إن نسيتها، ولن يظهر لك مرة أخرى.</p>
+ <h3>🔐 رمز الاستعادة الاحتياطي</h3><p class="small">احفظه في مكان آمن. يفيدك لتعيين كلمة مرور جديدة إن تعذّر الوصول لبريدك.</p>
  <div id="rcCode" dir="ltr" style="font-size:22px;letter-spacing:2px;font-weight:700;background:#f3f8f6;padding:12px;border-radius:10px;user-select:all"></div><p>
  <button class="btn ghost" onclick="rcCopy()">نسخ</button> <button class="btn ghost" onclick="rcDl()">تنزيل كملف</button></p>
  <label><input type="checkbox" id="rcOk" onchange="$('rcGo').disabled=!this.checked"> حفظت الرمز في مكان آمن</label><p><button class="btn" id="rcGo" disabled onclick="rcDone()">متابعة</button></p></div></div>
+
 <div id="app">
 <header><img src="/static/img/logo.jpg" alt=""><div><h1>{{APP}}</h1><small>{{TAG}} · {{OWNER}}</small></div><span class="sp"></span><span id="hUser" class="small" style="color:#cfe"></span></header>
 <main>
@@ -77,161 +81,181 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
  <button class="btn ghost" onclick="openAll(true)">فتح</button><button class="btn ghost" onclick="openAll(false)">طيّ</button></div>
  <p class="small">الأسعار تجريبية حتى تُحدَّث. تعديلاتك لا تُحفظ إلا بعد الضغط على «حفظ»، و«إلغاء» يعيدها كما كانت.</p>
  <div id="nTree"></div></section>
+<section class="sec" id="plan">
+ <div class="card"><h3>🛒 خطة التسوق</h3>
+  <select id="dist" onchange="loadPlan()"></select>
+  <label class="small">الوقود/كم <input id="fuel" type="number" step="0.1" value="0.9" style="width:70px" onchange="saveTrip();loadPlan()"></label>
+  <details style="margin:6px 0"><summary class="small">📍 المسافات</summary><div id="kmBox"></div><button class="btn ghost" onclick="resetTrip()">افتراضي</button></details>
+ </div><div id="planOut"></div>
+</section>
 
-<section class="sec" id="plan"><div class="card"><h3>🛒 خطة التسوق لهذا الأسبوع</h3>
- <select id="dist" onchange="loadPlan()"></select> <label class="small">تكلفة الكيلومتر (ر.س) <input id="fuel" type="number" step="0.1" min="0" max="20" value="0.9" style="width:80px" onchange="saveTrip();loadPlan()"></label>
- <details style="margin:6px 0"><summary class="small">📍 تعديل المسافة لكل متجر يدوياً</summary><div id="kmBox" class="small"></div>
- <button class="btn ghost" onclick="resetTrip()">إعادة القيم الافتراضية</button></details>
- <p class="small">مبنية على صافي احتياجك المحفوظ. أسعار هذا الأسبوع فقط؛ عروض الأسابيع القادمة تتغير فلا نسعّرها.</p></div><div id="planOut"></div></section>
+<section class="sec" id="budget">
+ <div class="card"><h3>الميزانية الشهرية</h3>
+  <div id="bSummary"></div><div id="bItemsBox"></div>
+  <div id="bOwnerBtns" style="margin-top:8px">
+   <button class="btn" onclick="saveBudgetItems()">💾 حفظ البنود</button>
+   <button class="btn ghost" onclick="copyPrevBudget()">📋 نسخ الشهر الماضي</button>
+  </div>
+ </div>
+ <div class="card"><h3>تسجيل مشترى</h3>
+  <select id="pWho"></select><select id="pStore"></select><select id="pCat"></select>
+  <input id="pAmt" type="number" step="0.01" placeholder="المبلغ"><input id="pNote" placeholder="ملاحظة"><br>
+  <button class="btn" onclick="addPurchase()">💾 إضافة</button> <button class="btn ghost" onclick="clearP()">مسح</button>
+ </div>
+ <div class="card"><div id="bOut"></div></div>
+</section>
 
-<section class="sec" id="budget"><div class="card"><h3>الميزانية الشهرية</h3>
- <input id="bAmt" type="number" inputmode="decimal" min="0" placeholder="المبلغ بالريال"> <button class="btn" onclick="setBudget()">💾 حفظ</button> <button class="btn ghost" onclick="loadBudget()">إلغاء</button><div id="bOut"></div></div>
- <div class="card"><h3>تسجيل مشترى</h3><select id="pWho"></select><select id="pStore"></select>
- <input id="pAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="المبلغ"><input id="pNote" placeholder="ملاحظة"><br>
- <button class="btn" onclick="addPurchase()">💾 إضافة</button> <button class="btn ghost" onclick="clearP()">مسح</button></div></section>
+<section class="sec" id="comm">
+ <div class="card"><h3>ساهم بسعر جديد</h3>
+  <select id="cProd" style="width:100%"></select><select id="cStore"></select>
+  <input id="cPrice" type="number" step="0.01" placeholder="السعر"><br>
+  <button class="btn" onclick="submitPrice()">إرسال</button><p id="cMsg" class="msg"></p>
+ </div>
+</section>
 
-<section class="sec" id="comm"><div class="card"><h3>ساهم بسعر جديد</h3><select id="cProd" style="width:100%"></select><select id="cStore"></select>
- <input id="cPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="السعر"><br><button class="btn" onclick="submitPrice()">إرسال</button> <button class="btn ghost" onclick="$('cPrice').value='';$('cMsg').textContent=''">إلغاء</button><p id="cMsg" class="msg"></p></div></section>
-
-<section class="sec" id="acct"><div class="card"><h3 id="mName"></h3><p class="small" id="mMail"></p>
- <p>رمز دعوة أسرتك: <b id="mCode" style="letter-spacing:2px"></b> <button class="btn ghost" onclick="copyCode()">نسخ</button></p>
- <p class="small">يستخدمه أفراد العائلة عند «حساب جديد» ليشاركوك نفس القوائم والميزانية.</p><div id="mMem"></div>
- <button class="btn red" onclick="logout()">تسجيل الخروج</button></div>
- <div class="card"><h3>💾 نسخة احتياطية</h3><p class="small">على الاستضافة المجانية قد تُمسح البيانات عند إعادة تشغيل الخادم. نزّل نسخة دورية من احتياجاتك وميزانيتك ومشترياتك، واستعدها بنقرة.</p>
- <button class="btn" onclick="dlBackup()">⬇️ تنزيل نسخة (JSON)</button> <input type="file" id="bk" accept=".json,application/json"><button class="btn alt" onclick="restoreBackup()">⬆️ استعادة من ملف</button></div>
- <div class="card"><h3>🔐 رمز الاستعادة</h3><p class="small">يتيح لك تعيين كلمة مرور جديدة إن نسيتها دون بريد إلكتروني.</p><button class="btn ghost" onclick="newRecovery()">توليد رمز جديد</button></div>
- <div class="card"><button class="btn ghost" onclick="show('admin')">⚙️ إدارة الأسعار والعروض (للمدير)</button></div></section>
-
-<section class="sec" id="admin"><div class="card"><h3>إدارة الأسعار والعروض</h3><input id="key" type="password" placeholder="مفتاح المدير">
- <button class="btn" onclick="loadAdmin()">دخول</button> <button class="btn ghost" onclick="dl()">تصدير CSV</button>
- <input type="file" id="f" accept=".csv"><button class="btn" onclick="imp()">استيراد CSV</button><p id="aMsg" class="msg"></p></div>
- <div class="card"><h4>مساهمات بانتظار المراجعة</h4><div id="subs"></div></div><div class="card"><h4>الأسعار الحالية</h4><div style="overflow-x:auto" id="prs"></div></div></section>
-
-<footer><img src="/static/img/logo.jpg" alt="{{OWNER}}"><p>© 2026 جميع الحقوق محفوظة — <b>{{OWNER}}</b></p><p>للتواصل: <a href="tel:+966539233591" dir="ltr">{{PHONE}}</a></p>
-<p><a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p></footer>
+<section class="sec" id="acct">
+ <div class="card"><h3 id="mName"></h3><p class="small" id="mMail"></p>
+  <p>رمز الأسرة: <b id="mCode"></b> <button class="btn ghost" onclick="copyCode()">نسخ</button></p>
+  <div id="mMem"></div><button class="btn red" onclick="logout()">خروج</button>
+ </div>
+ <div class="card"><h3>💾 النسخ الاحتياطي</h3>
+  <button class="btn" onclick="dlBackup()">⬇️ تنزيل</button>
+  <input type="file" id="bk" accept=".json"><button class="btn alt" onclick="restoreBackup()">⬆️ استعادة</button>
+ </div>
+ <div class="card">
+  <button class="btn ghost" onclick="newRecovery()">🔐 رمز استعادة جديد</button>
+  <button class="btn ghost" onclick="show('comm')">🤝 ساهم بسعر</button>
+  <button class="btn ghost" onclick="show('admin')">⚙️ الإدارة</button>
+ </div>
+</section>
+<section class="sec" id="admin">
+ <div class="card"><h3>الإدارة</h3><input id="key" type="password" placeholder="مفتاح المدير">
+  <button class="btn" onclick="loadAdmin()">دخول</button> <button class="btn ghost" onclick="dl()">تصدير</button>
+  <input type="file" id="f" accept=".csv"><button class="btn" onclick="imp()">استيراد</button><p id="aMsg" class="msg"></p>
+ </div>
+ <div class="card"><h4>المساهمات</h4><div id="subs"></div></div>
+ <div class="card"><h4>الأسعار</h4><div id="prs"></div></div>
+</section>
 </main>
 <div id="nBar" class="nbar"><div id="nSum"></div><span id="nAct"></span></div>
 <div id="nList" class="ndrawer"></div>
 <nav id="nav"></nav></div><div id="toast"></div>
-
 <script>
-const $=id=>document.getElementById(id);let META,ME,N=[],ORIG={},GR=[],OPEN=new Set();
+const $=id=>document.getElementById(id);let META,ME,N=[],ORIG={},GR=[],OPEN=new Set(),mode='login';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
 async function api(u,o){const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(r.status===401&&!u.includes('/auth/')){showAuth();throw new Error('سجّل الدخول')}if(!r.ok)throw new Error(j.error||'خطأ');return j}
 const post=(u,d)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 const opts=a=>a.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-/* ---- auth ---- */
-let mode='login',RC_NEXT=null;
-function authMode(m){mode=m;$('sLogin').classList.toggle('on',m!='register');$('sReg').classList.toggle('on',m=='register');
- $('aName').style.display=$('aInv').style.display=m=='register'?'block':'none';$('aRec').style.display=m=='reset'?'block':'none';$('aName').required=m=='register';
- $('aBtn').textContent={login:'دخول',register:'إنشاء الحساب',reset:'تعيين كلمة مرور جديدة'}[m];$('aPass').placeholder=m=='reset'?'كلمة المرور الجديدة (8 أحرف على الأقل)':'كلمة المرور (8 أحرف على الأقل)';
- $('aPass').autocomplete=m=='login'?'current-password':'new-password';$('aForgot').textContent=m=='reset'?'العودة لتسجيل الدخول':'نسيت كلمة المرور؟';$('aErr').textContent=''}
+
+function authMode(m){
+ mode=m;$('sLogin').classList.toggle('on',m=='login');$('sReg').classList.toggle('on',m=='register');
+ $('aName').style.display=$('aInv').style.display=m=='register'?'block':'none';
+ $('aCode').style.display=m=='code_reset'?'block':'none';$('aRec').style.display=m=='reset'?'block':'none';
+ $('aPass').parentElement.style.display=m=='forgot'?'none':'block';$('aPass').required=m!='forgot';$('aName').required=m=='register';
+ $('aAltReset').style.display=(m=='forgot'||m=='code_reset'||m=='reset')?'block':'none';
+ $('aBtn').textContent={login:'دخول',register:'إنشاء الحساب',forgot:'إرسال رمز التحقق',code_reset:'تأكيد وتغيير كلمة المرور',reset:'تعيين كلمة مرور جديدة'}[m];
+ $('aForgot').textContent=(m=='forgot'||m=='code_reset'||m=='reset')?'العودة لتسجيل الدخول':'نسيت كلمة المرور؟';
+ $('aErr').textContent='';$('aOk').textContent='';
+}
 function tp(){const p=$('aPass');p.type=p.type=='password'?'text':'password'}
-async function doAuth(e){e.preventDefault();$('aErr').textContent='';$('aBtn').disabled=true;
- try{const r=await post('/api/auth/'+mode,{name:$('aName').value,email:$('aEmail').value,password:$('aPass').value,invite:$('aInv').value,recovery:$('aRec').value});$('aPass').value='';
- if(r.recovery)showRC(r.recovery);else await boot()}catch(x){$('aErr').textContent=x.message}finally{$('aBtn').disabled=false}return false}
+async function doAuth(e){
+ e.preventDefault();$('aErr').textContent='';$('aOk').textContent='';$('aBtn').disabled=true;
+ try{
+  const r=await post('/api/auth/'+mode,{name:$('aName').value,email:$('aEmail').value,code:$('aCode').value,password:$('aPass').value,invite:$('aInv').value,recovery:$('aRec').value});
+  $('aPass').value='';
+  if(mode=='forgot'){authMode('code_reset');$('aOk').textContent=r.msg;return false}
+  if(r.recovery)showRC(r.recovery);else await boot();
+ }catch(x){$('aErr').textContent=x.message}finally{$('aBtn').disabled=false}return false;
+}
 function showRC(c){$('rcCode').textContent=c;$('rcOk').checked=false;$('rcGo').disabled=true;$('rcModal').style.display='flex'}
 async function rcCopy(){try{await navigator.clipboard.writeText($('rcCode').textContent);toast('تم النسخ ✓')}catch(e){}}
-function rcDl(){const b=new Blob(['ميرة — رمز الاستعادة\n'+$('rcCode').textContent+'\nاحفظه في مكان آمن.\n'],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mira-recovery-code.txt';a.click()}
-async function rcDone(){$('rcModal').style.display='none';$('rcCode').textContent='';if($('app').style.display!='block')await boot()}
-async function newRecovery(){const p=prompt('أدخل كلمة المرور لتوليد رمز استعادة جديد (يلغي الرمز القديم):');if(!p)return;try{const r=await post('/api/auth/recovery_new',{password:p});showRC(r.recovery)}catch(e){alert(e.message)}}
+function rcDl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['ميرة — رمز الاستعادة\n'+$('rcCode').textContent],{type:'text/plain'}));a.download='mira-recovery.txt';a.click()}
+async function rcDone(){$('rcModal').style.display='none';if($('app').style.display!='block')await boot()}
+async function newRecovery(){const p=prompt('كلمة المرور:');if(!p)return;try{const r=await post('/api/auth/recovery_new',{password:p});showRC(r.recovery)}catch(e){alert(e.message)}}
 function showAuth(){$('auth').style.display='flex';$('app').style.display='none'}
 async function logout(){await post('/api/auth/logout',{}).catch(()=>{});N=[];ORIG={};showAuth()}
-async function boot(){try{ME=await api('/api/auth/me')}catch(e){return showAuth()}
+async function boot(){
+ try{ME=await api('/api/auth/me')}catch(e){return showAuth()}
  META=META||await api('/api/meta');$('auth').style.display='none';$('app').style.display='block';
  $('hUser').textContent='👤 '+ME.name;$('mName').textContent=ME.name;$('mMail').textContent=ME.email;$('mCode').textContent=ME.household.invite_code;
- $('mMem').innerHTML='<b>أفراد الأسرة:</b> '+ME.members.map(esc).join('، ');
+ $('mMem').innerHTML='<b>الأسرة:</b> '+ME.members.map(esc).join('، ');
  $('pWho').innerHTML=ME.members.map(m=>`<option>${esc(m)}</option>`).join('');$('pWho').value=ME.name;
- ['dist','nd'].forEach(i=>$(i).innerHTML=opts(META.districts));$('pStore').innerHTML=opts(META.stores);$('cStore').innerHTML=opts(META.stores);$('cProd').innerHTML=opts(META.products);
- $('nav').innerHTML=[['needs','📋','الاحتياجات'],['plan','🛒','الخطة'],['budget','💰','الميزانية'],['comm','🤝','ساهم'],['acct','👤','حسابي']].map(t=>`<button data-t="${t[0]}" onclick="show('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
- show('needs');await loadNeeds()}
-function show(t){if(t!='needs'&&dirtyIds().length&&!confirm('لديك تعديلات غير محفوظة في الاحتياجات. المتابعة دون حفظ؟ (ستبقى محفوظة مؤقتاً في الصفحة)'))return;
- document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
- $('nBar').style.display=(t=='needs'&&N.length)?'flex':'none';if(t!='needs')$('nList').classList.remove('on');if(t=='budget')loadBudget();if(t=='plan')loadPlan();window.scrollTo(0,0)}
-/* ---- needs (draft mode) ---- */
-const net=p=>Math.max(0,p.qty-p.on_hand);const F=['qty','on_hand','selected'];
+ ['dist','nd'].forEach(i=>$(i).innerHTML=opts(META.districts));
+ $('pStore').innerHTML=$('cStore').innerHTML=opts(META.stores);$('cProd').innerHTML=opts(META.products);
+ $('pCat').innerHTML=(META.budget_cats||[]).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+ $('nav').innerHTML=[['needs','📋','الاحتياجات'],['plan','🛒','الخطة'],['budget','💰','الميزانية'],['acct','👤','حسابي']].map(t=>`<button data-t="${t[0]}" onclick="show('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
+ show('needs');await loadNeeds();
+}
+function show(t){
+ document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==t));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
+ $('nBar').style.display=(t=='needs'&&N.length)?'flex':'none';
+ if(t=='budget')loadBudget();if(t=='plan')loadPlan();window.scrollTo(0,0);
+}
+const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected'];
 const dirtyIds=()=>N.filter(p=>ORIG[p.id]&&F.some(f=>p[f]!=ORIG[p.id][f])).map(p=>p.id);
 async function loadNeeds(){N=await api('/api/needs?district='+$('nd').value);ORIG={};N.forEach(p=>ORIG[p.id]={qty:p.qty,on_hand:p.on_hand,selected:p.selected});renderTree();renderBar();$('nBar').style.display='flex'}
-function distChange(){if(dirtyIds().length){if(!confirm('تغيير الحي يلغي تعديلاتك غير المحفوظة. متابعة؟')){return}}loadNeeds()}
-function renderTree(){const q=$('nq').value.trim(),oo=$('no').checked;GR=[];const cats={};
+function distChange(){loadNeeds()}
+function renderTree(){
+ const q=$('nq').value.trim(),oo=$('no').checked;GR=[];const cats={};
  N.forEach(p=>{if(q&&!(p.name+p.category).includes(q))return;if(oo&&!(p.best&&p.best.offer))return;((cats[p.category]??={})[p.brand]??=[]).push(p)});
  let h='';Object.entries(cats).forEach(([c,brands])=>{const all=Object.values(brands).flat();const gi=GR.push(all.map(x=>x.id))-1;const k='c:'+c;
  h+=`<details data-k="${esc(k)}" ${(OPEN.has(k)||q)?'open':''}><summary><input type="checkbox" ${all.every(x=>x.selected)?'checked':''} onclick="event.stopPropagation()" onchange="selAll(${gi},this.checked)"> ${esc(c)} <span class="cnt">(${all.length})</span></summary>`;
  Object.entries(brands).forEach(([b,items])=>{const gj=GR.push(items.map(x=>x.id))-1;const k2=k+'|'+b;
  h+=`<details data-k="${esc(k2)}" ${(OPEN.has(k2)||q)?'open':''}><summary><input type="checkbox" ${items.every(x=>x.selected)?'checked':''} onclick="event.stopPropagation()" onchange="selAll(${gj},this.checked)"> ${esc(b)} <span class="cnt">(${items.length})</span></summary>
- <div style="overflow-x:auto"><table class="nt"><tr><th>طلب</th><th>الصنف</th><th>المطلوب شهرياً</th><th>المخزون</th><th>الصافي</th><th>أفضل سعر وعرض</th></tr>${items.map(rowHtml).join('')}</table></div></details>`});h+='</details>'});
- $('nTree').innerHTML=h||'<div class="card">لا توجد نتائج</div>';
- document.querySelectorAll('#nTree details').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}))}
-function priceCell(p){const b=p.best;if(!b)return '<span class="small">لا يوجد سعر</span>';const all=p.prices.map(x=>`${x.store}: ${x.price}${x.offer?' (عرض)':''} — ${x.km??'-'} كم`).join('\n');
- let s=`<span title="${esc(all)}"><b>${b.price}</b> ر.س ${b.offer?'<span class="hot">🔥 عرض خاص</span>':''}<br><span class="small">${esc(b.store)} · ${b.km??'-'} كم${b.updated?` · حُدّث ${esc(b.updated)}`:''}</span>`;
- if(p.nearest&&p.nearest.store_id!==b.store_id)s+=`<br><span class="small">الأقرب: ${esc(p.nearest.store)} ${p.nearest.price} ر.س (${p.nearest.km} كم)</span>`;return s+'</span>'}
-function rowHtml(p){return `<tr id="r${p.id}" class="${p.selected?'':'off'}"><td><input type="checkbox" ${p.selected?'checked':''} onchange="setSel(${p.id},this.checked)" aria-label="تحديد"></td>
- <td>${esc(p.item)}<br><span class="small">${esc(p.size||'')} · <span class="tag ${p.health}">${{green:'صحي',yellow:'متوسط',red:'قليل الفائدة'}[p.health]}</span></span></td>
- <td data-l="المطلوب شهرياً"><span class="qb"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" inputmode="decimal" min="0" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></span></td>
- <td data-l="المخزون بالمنزل"><span class="qb"><button onclick="bump(${p.id},'on_hand',-1)">−</button><input type="number" inputmode="decimal" min="0" id="h${p.id}" value="${p.on_hand}" onchange="setF(${p.id},'on_hand',this.value)"><button onclick="bump(${p.id},'on_hand',1)">+</button></span></td>
- <td class="net" id="n${p.id}" data-l="صافي الطلب">${net(p)}</td><td data-l="أفضل سعر وعرض">${priceCell(p)}</td></tr>`}
+ <table class="nt"><tr><th>طلب</th><th>الصنف</th><th>المطلوب</th><th>المخزون</th><th>الصافي</th><th>السعر</th></tr>${items.map(rowHtml).join('')}</table></details>`});h+='</details>'});
+ $('nTree').innerHTML=h||'<div class="card">لا نتائج</div>';
+ document.querySelectorAll('#nTree details').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}));
+}
+function rowHtml(p){const b=p.best;return `<tr id="r${p.id}" class="${p.selected?'':'off'}"><td><input type="checkbox" ${p.selected?'checked':''} onchange="setSel(${p.id},this.checked)"></td><td>${esc(p.item)} <span class="small">${esc(p.size||'')}</span></td><td data-l="المطلوب"><span class="qb"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></span></td><td data-l="المخزون"><span class="qb"><button onclick="bump(${p.id},'on_hand',-1)">−</button><input type="number" id="h${p.id}" value="${p.on_hand}" onchange="setF(${p.id},'on_hand',this.value)"><button onclick="bump(${p.id},'on_hand',1)">+</button></span></td><td class="net" id="n${p.id}" data-l="الصافي">${net(p)}</td><td data-l="السعر">${b?`<b>${b.price}</b> ر.س (${esc(b.store)})`:'-'}</td></tr>`}
 const find=id=>N.find(x=>x.id===id);
-function touch(p){const n=$('n'+p.id);if(n){n.textContent=net(p);$('r'+p.id).classList.toggle('off',!p.selected);$('r'+p.id).classList.toggle('chg',F.some(f=>p[f]!=ORIG[p.id][f]))}renderBar()}
-function setF(id,f,v){const p=find(id);p[f]=Math.max(0,Math.min(999,parseFloat(v)||0));const e=$((f=='qty'?'q':'h')+id);if(e)e.value=p[f];touch(p)}
+function touch(p){const n=$('n'+p.id);if(n){n.textContent=net(p);$('r'+p.id).classList.toggle('off',!p.selected)}renderBar()}
+function setF(id,f,v){const p=find(id);p[f]=Math.max(0,parseFloat(v)||0);const e=$((f=='qty'?'q':'h')+id);if(e)e.value=p[f];touch(p)}
 function bump(id,f,d){setF(id,f,find(id)[f]+d)}
-function setSel(id,v){const p=find(id);p.selected=v?1:0;const c=document.querySelector(`#r${id} input[type=checkbox]`);if(c)c.checked=!!v;touch(p)}
+function setSel(id,v){const p=find(id);p.selected=v?1:0;touch(p)}
 function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);renderTree();renderBar()}
 function openAll(o){document.querySelectorAll('#nTree details').forEach(d=>{d.open=o})}
-async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;
- try{await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});
- ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderTree();renderBar();toast('تم الحفظ ✓')}catch(e){alert(e.message)}}
-function cancelNeeds(){const ids=dirtyIds();if(!ids.length)return;if(!confirm('إلغاء '+ids.length+' تعديل والعودة للقيم المحفوظة؟'))return;
- ids.forEach(i=>Object.assign(find(i),ORIG[i]));renderTree();renderBar();toast('تم التراجع عن التعديلات')}
-window.addEventListener('beforeunload',e=>{if(dirtyIds().length){e.preventDefault();e.returnValue=''}});
-function listData(){const by={};let n=0,tot=0;N.forEach(p=>{if(!p.selected)return;const q=net(p);if(q<=0||!p.best)return;n++;const l=Math.round(q*p.best.price*100)/100;tot+=l;
- (by[p.best.store]??={items:[],sum:0,km:p.best.km}).items.push({p,q,l});by[p.best.store].sum+=l});return{by,n,tot:Math.round(tot*100)/100}}
-function renderBar(){const d=listData(),dn=dirtyIds().length;$('nBar').classList.toggle('dirty',dn>0);
- $('nSum').innerHTML=dn?`✏️ <b>${dn}</b> تعديل غير محفوظ`:`للطلب: <b>${d.n}</b> صنف · <b>${d.tot}</b> ر.س`;
- $('nAct').innerHTML=(dn?`<button class="btn" style="background:#2e9e5b" onclick="saveNeeds()">💾 حفظ</button> <button class="btn ghost" onclick="cancelNeeds()">↩ إلغاء</button> `:'')+`<button class="btn alt" onclick="$('nList').classList.toggle('on')">🧾 القائمة</button>`;
- $('nList').innerHTML=`<h3>قائمة الطلب النهائية <span class="small">(${d.tot} ر.س)</span></h3>`+(d.n?Object.entries(d.by).map(([s,v])=>`<h4>${esc(s)} <span class="small">(${v.km??'-'} كم) — ${Math.round(v.sum*100)/100} ر.س</span></h4>`+v.items.map(i=>`<div><label><input type="checkbox" checked onchange="setSel(${i.p.id},this.checked);renderBar()"> ${esc(i.p.name)} × ${i.q} = ${i.l} ر.س ${i.p.best.offer?'🔥':''}</label></div>`).join('')).join('')
- :'<p class="small">لا توجد أصناف محددة تحتاج للشراء.</p>')+`<p><button class="btn" onclick="copyWA()">📲 نسخ للواتساب</button> <button class="btn alt" onclick="toPlan()">🔄 تحديث الخطة الأسبوعية</button></p>`+(dn?'<p class="small">القائمة تعكس تعديلاتك الحالية؛ اضغط «حفظ» لتثبيتها.</p>':'')}
-function waText(){const d=listData();let t=`🛒 قائمة طلب ميرة — ${d.tot} ر.س تقريباً\n`;Object.entries(d.by).forEach(([s,v])=>{t+=`\n📍 ${s} (${Math.round(v.sum*100)/100} ر.س)\n`+v.items.map(i=>`☐ ${i.p.name} × ${i.q}`).join('\n')+'\n'});return t}
-async function copyWA(){const t=waText();try{await navigator.clipboard.writeText(t);toast('تم النسخ ✓')}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')}
-function toPlan(){if(dirtyIds().length){alert('احفظ تعديلاتك أولاً ليعتمدها حساب الخطة.');return}$('nList').classList.remove('on');$('dist').value=$('nd').value;show('plan')}
-/* ---- plan ---- */
+async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderBar();toast('تم الحفظ ✓')}
+function renderBar(){const dn=dirtyIds().length;$('nBar').classList.toggle('dirty',dn>0);$('nSum').innerHTML=dn?`✏️ <b>${dn}</b> تعديل غير محفوظ`:`الأصناف المحددة: <b>${N.filter(p=>p.selected&&net(p)>0).length}</b>`;$('nAct').innerHTML=dn?`<button class="btn" style="background:#2e9e5b" onclick="saveNeeds()">💾 حفظ</button>`:''}
+
 const TK='mira_trip';let TRIP=JSON.parse(localStorage.getItem(TK)||'{"fuel":0.9,"km":{}}');
 function saveTrip(){TRIP.fuel=parseFloat($('fuel').value)||0.9;localStorage.setItem(TK,JSON.stringify(TRIP))}
-function resetTrip(){TRIP={fuel:0.9,km:{}};localStorage.setItem(TK,JSON.stringify(TRIP));$('fuel').value=0.9;loadPlan()}
+function resetTrip(){TRIP={fuel:0.9,km:{}};localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
 function kmSet(id,v){if(v==='')delete TRIP.km[id];else TRIP.km[id]=parseFloat(v);localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
-async function loadPlan(){$('fuel').value=TRIP.fuel;const km=Object.entries(TRIP.km).filter(([k,v])=>v>=0).map(([k,v])=>k+':'+v).join(',');
- try{const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
- $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" min="0" style="width:75px" placeholder="${s.default_km??''}" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"> كم</label>`).join(' ');
- if(!r.count){$('planOut').innerHTML='<div class="card">لا توجد أصناف محددة تحتاج للشراء هذا الأسبوع. عدّل احتياجاتك من تبويب «الاحتياجات».</div>';return}
- const bs=r.best_single,d=r.dual;let o=`<div class="card"><b>${r.count}</b> صنف في قائمة هذا الأسبوع</div>`;
- if(d)o+=`<div class="card ${d.recommend_dual?'best':''}"><h3>${d.recommend_dual?'✅ الأوفر: متجرين':'✅ الأوفر: متجر واحد'}</h3><p>${esc(d.verdict)}</p><div class="grid">
- <div class="card"><b>أوفر متجر واحد</b><br>${esc(bs.store)} (${bs.km??'-'} كم)<br>السلة ${bs.items_total} + مشوار ${bs.trip}<br><b>${bs.grand} ر.س</b>${bs.missing.length?`<br><span class="err small">غير متوفر هناك: ${bs.missing.map(esc).join('، ')}</span>`:''}</div>
- <div class="card"><b>توزيع على متجرين</b><br>${d.groups.map(g=>esc(g.store)).join(' + ')}<br>السلة ${d.items_total} + مشوارين ${d.trip}<br><b>${d.grand} ر.س</b><br><span class="small">مشوار إضافي: ${d.extra_trip_vs_single} ر.س</span></div></div></div>
- <div class="card"><h4>تفصيل التوزيع على متجرين</h4><div class="grid">${d.groups.map(g=>`<div class="card"><b>${esc(g.store)}</b> <span class="small">(${g.km??'-'} كم — مشوار ${g.trip})</span><div class="small">مجموع الأصناف ${g.sum} ر.س</div><hr>`+
- g.items.map(l=>`<div class="small">${esc(l.name)} ×${l.qty} = ${l.line}${l.saves_vs_best>0?` <span class="hot">وفّر ${l.saves_vs_best}</span>`:''}</div>`).join('')+`</div>`).join('')}</div></div>`;
- o+=`<div class="card"><h4>مقارنة كل المتاجر (متجر واحد)</h4><div style="overflow-x:auto"><table><tr><th>المتجر</th><th>السلة</th><th>المشوار</th><th>الإجمالي</th><th>نقص</th></tr>`+r.singles.map((s,i)=>`<tr ${i==0?'style="font-weight:700"':''}><td>${esc(s.store)}</td><td>${s.items_total}</td><td>${s.trip}</td><td>${s.grand}</td><td>${s.missing.length?s.missing.length+' صنف':'—'}</td></tr>`).join('')+`</table></div></div>`;
- o+=`<div class="card"><h4>🗓️ تذكير بالأسابيع القادمة (كميات بلا أسعار)</h4><div class="grid">`+r.reminders.map(w=>`<div class="card"><b>الأسبوع ${w.week}</b>`+(w.items.length?w.items.map(i=>`<div class="small">${esc(i.name)} ×${i.qty}</div>`).join(''):'<div class="small">لا أصناف دورية</div>')+`</div>`).join('')+`</div><p class="small">${esc(r.note)}</p></div>`;
- $('planOut').innerHTML=o}catch(e){$('planOut').innerHTML='<p class="err">'+esc(e.message)+'</p>'}}
-/* ---- backup ---- */
-async function dlBackup(){const r=await fetch('/api/backup');if(!r.ok)return alert('تعذّر التنزيل');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='mira-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('تم تنزيل النسخة ✓')}
-async function restoreBackup(){const f=$('bk').files[0];if(!f)return alert('اختر ملف النسخة أولاً');if(!confirm('ستُستبدل احتياجاتك وميزانيتك ومشترياتك الحالية بمحتوى الملف. متابعة؟'))return;
- try{const r=await post('/api/restore',JSON.parse(await f.text()));toast(`تمت الاستعادة ✓ (${r.needs} صنف)`);await loadNeeds()}catch(e){alert(e.message)}}
-/* ---- budget ---- */
-async function loadBudget(){const b=await api('/api/budget');$('bAmt').value=b.budget??'';let h=`<p>المصروف: <b>${b.spent}</b> ر.س`;
- if(b.budget!=null)h+=` من ${b.budget} · المتبقي <b>${b.remaining}</b> · الحد اليومي الآمن <b>${b.daily}</b></p><div class="bar ${b.over?'over':''}"><i style="width:${Math.min(100,b.pct)}%"></i></div>${b.over?'<p class="err">تجاوزت الميزانية</p>':''}`;else h+='</p><p class="small">لم تُحدد ميزانية لهذا الشهر (اختيارية).</p>';
- h+='<h4>حسب أفراد العائلة</h4>'+b.by_member.map(m=>`<div>${esc(m.who)}: ${m.total}</div>`).join('')+'<h4>آخر المشتريات</h4><table>'+b.recent.map(r=>`<tr><td>${esc(r.who)}</td><td>${esc(r.store||'')}</td><td>${r.amount}</td><td>${esc(r.note)}</td></tr>`).join('')+'</table>';$('bOut').innerHTML=h}
-async function setBudget(){try{await post('/api/budget',{amount:$('bAmt').value});toast('تم حفظ الميزانية ✓');loadBudget()}catch(e){alert(e.message)}}
+async function loadPlan(){
+ $('fuel').value=TRIP.fuel;const km=Object.entries(TRIP.km).map(([k,v])=>k+':'+v).join(',');
+ const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
+ $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
+ if(!r.count){$('planOut').innerHTML='<div class="card">لا أصناف محددة.</div>';return}
+ const bs=r.best_single,d=r.dual;
+ $('planOut').innerHTML=`<div class="card best"><h3>${d&&d.recommend_dual?'✅ الأوفر: متجرين':'✅ الأوفر: متجر واحد'}</h3><p>${esc(d?d.verdict:bs.store)}</p><p>أفضل متجر: <b>${esc(bs.store)}</b> (${bs.grand} ر.س)${d?` · متجرين: <b>${d.grand} ر.س</b>`:''}</p></div>`;
+}
+
+async function loadBudget(){
+ const b=await api('/api/budget'),isO=ME.role==='owner';
+ $('bOwnerBtns').style.display=isO?'block':'none';
+ $('bSummary').innerHTML=`<div class="kpi"><div>المصروف<b>${b.spent}</b></div><div>الميزانية<b>${b.budget??'-'}</b></div><div>المتبقي<b>${b.remaining??'-'}</b></div></div>`;
+ $('bItemsBox').innerHTML=(b.items||[]).map(it=>{
+  const inp=isO?`<input type="number" class="bcat" data-cat="${esc(it.category)}" value="${it.allocated||''}" placeholder="0" style="width:90px">`:`<span>${it.allocated} ر.س</span>`;
+  const st=it.over?'<span class="err">(تجاوز)</span>':(it.warn80?'<span class="hot">⚠️ 80%</span>':'');
+  const cls=it.over?'over':(it.warn80?'warn':'');
+  return `<div class="bitem"><div class="brow"><b>${esc(it.category)}</b>${inp}</div><div class="small">صُرف: ${it.spent} · متبقي: <b>${it.remaining}</b> ${st}</div><div class="bar ${cls}"><i style="width:${Math.min(100,it.pct)}%"></i></div></div>`;
+ }).join('');
+ $('bOut').innerHTML='<h4>آخر المشتريات</h4><table>'+b.recent.map(r=>`<tr><td>${esc(r.who)}</td><td>${esc(r.category||'أخرى')}</td><td>${r.amount}</td><td>${esc(r.note)}</td></tr>`).join('')+'</table>';
+}
+async function saveBudgetItems(){const items={};document.querySelectorAll('.bcat').forEach(e=>items[e.dataset.cat]=parseFloat(e.value)||0);try{await post('/api/budget',{items});toast('تم الحفظ ✓');loadBudget()}catch(e){alert(e.message)}}
+async function copyPrevBudget(){if(!confirm('نسخ ميزانية الشهر الماضي؟'))return;try{const r=await post('/api/budget_copy',{});toast('تم النسخ من '+r.copied_from);loadBudget()}catch(e){alert(e.message)}}
 function clearP(){$('pAmt').value='';$('pNote').value=''}
-async function addPurchase(){try{await post('/api/purchase',{who:$('pWho').value,store_id:+$('pStore').value,amount:$('pAmt').value,note:$('pNote').value});clearP();toast('تمت الإضافة ✓');loadBudget()}catch(e){alert(e.message)}}
+async function addPurchase(){try{await post('/api/purchase',{who:$('pWho').value,store_id:+$('pStore').value,category:$('pCat').value,amount:$('pAmt').value,note:$('pNote').value});clearP();toast('تمت الإضافة ✓');loadBudget()}catch(e){alert(e.message)}}
 async function submitPrice(){try{const r=await post('/api/submit',{product_id:+$('cProd').value,store_id:+$('cStore').value,price:$('cPrice').value});$('cMsg').textContent=r.msg;$('cPrice').value=''}catch(e){$('cMsg').textContent=e.message}}
-async function copyCode(){try{await navigator.clipboard.writeText($('mCode').textContent);toast('تم نسخ الرمز ✓')}catch(e){}}
-/* ---- admin ---- */
+async function copyCode(){try{await navigator.clipboard.writeText($('mCode').textContent);toast('تم النسخ ✓')}catch(e){}}
+async function dlBackup(){const r=await fetch('/api/backup');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='mira-backup.json';a.click()}
+async function restoreBackup(){const f=$('bk').files[0];if(!f)return;try{await post('/api/restore',JSON.parse(await f.text()));toast('تمت الاستعادة ✓');loadNeeds()}catch(e){alert(e.message)}}
 const H=()=>({'X-Admin-Key':$('key').value});
-async function loadAdmin(){try{const s=await api('/api/admin/submissions',{headers:H()});
- $('subs').innerHTML=s.length?s.map(x=>`<div>${esc(x.product)} / ${esc(x.store)}: <b>${x.price}</b> (${esc(x.nick||'مجهول')}) <button class="btn" onclick="rev(${x.id},true)">قبول</button> <button class="btn alt" onclick="rev(${x.id},false)">رفض</button></div>`).join(''):'لا يوجد';
- const p=await api('/api/admin/prices',{headers:H()});$('prs').innerHTML='<table><tr><th>المنتج</th><th>المتجر</th><th>السعر</th><th>عرض</th><th>المصدر</th></tr>'+p.map(r=>`<tr><td>${esc(r.product)}</td><td>${esc(r.store)}</td><td>${r.price}</td><td>${r.offer?'✔':''}</td><td>${esc(r.source)}</td></tr>`).join('')+'</table>'}catch(e){$('aMsg').textContent=e.message}}
-async function rev(id,a,force){try{await api('/api/admin/review',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({id,approve:a,force})});loadAdmin()}catch(e){if(confirm(e.message))rev(id,a,true)}}
-async function dl(){const r=await fetch('/api/admin/prices.csv',{headers:H()});if(!r.ok)return $('aMsg').textContent='مفتاح غير صحيح';const u=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=u;a.download='prices.csv';a.click()}
-async function imp(){const f=$('f').files[0];if(!f)return;try{const r=await api('/api/admin/import',{method:'POST',headers:H(),body:await f.text()});$('aMsg').textContent=`تم استيراد ${r.imported} · محجوز للمراجعة (فرق >50%): ${r.held_for_review} · أسطر مرفوضة: ${r.bad_lines.join(',')||'لا يوجد'}`;loadAdmin()}catch(e){$('aMsg').textContent=e.message}}
+async function loadAdmin(){try{const s=await api('/api/admin/submissions',{headers:H()});$('subs').innerHTML=s.map(x=>`<div>${esc(x.product)}: ${x.price} <button class="btn" onclick="rev(${x.id},true)">قبول</button></div>`).join('')||'لا يوجد'}catch(e){$('aMsg').textContent=e.message}}
+async function rev(id,a){await api('/api/admin/review',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({id,approve:a})});loadAdmin()}
+async function dl(){const r=await fetch('/api/admin/prices.csv',{headers:H()});if(r.ok){const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='prices.csv';a.click()}}
+async function imp(){const f=$('f').files[0];if(f){const r=await api('/api/admin/import',{method:'POST',headers:H(),body:await f.text()});$('aMsg').textContent='تم استيراد '+r.imported}}
 boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>

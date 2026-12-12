@@ -1,4 +1,5 @@
-import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request
+import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request, smtplib
+from email.message import EmailMessage
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import config, db
@@ -24,7 +25,10 @@ def run(sql, a=()):
 
 def month_now(): return datetime.date.today().strftime("%Y-%m")
 
-# ---------- auth ----------
+def audit(hid, uid, action, detail=""):
+    try: run("insert into audit_log(household_id,user_id,action,detail) values(?,?,?,?)", (hid, uid, action, str(detail)[:200]))
+    except Exception: pass
+
 def hash_pw(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
 def tok_hash(t): return hashlib.sha256(t.encode()).hexdigest()
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -42,12 +46,12 @@ def create_session(uid):
 
 def user_from_token(t):
     if not t: return None
-    r = rows("select u.id,u.name,u.email,u.household_id from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires>?", (tok_hash(t), time.time()))
+    r = rows("select u.id,u.name,u.email,u.household_id,u.role from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires>?", (tok_hash(t), time.time()))
     return r[0] if r else None
 
 def me(u):
     h = rows("select id,name,invite_code from households where id=?", (u["household_id"],))[0]
-    return {"id": u["id"], "name": u["name"], "email": u["email"], "household": h,
+    return {"id": u["id"], "name": u["name"], "email": u["email"], "role": u.get("role", "member"), "household": h,
             "members": [m["name"] for m in rows("select name from users where household_id=? order by id", (u["household_id"],))]}
 
 ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -56,14 +60,71 @@ def set_recovery(uid):
     raw = "".join(secrets.choice(ALPHA) for _ in range(16)); salt = secrets.token_hex(16)
     run("update users set recovery_salt=?, recovery_hash=? where id=?", (salt, hash_pw(raw, salt), uid))
     return "-".join(raw[i:i + 4] for i in range(0, 16, 4))
+def send_reset_mail(to, code):
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    resend_key = os.environ.get("RESEND_KEY", "").strip()
+    subject = f"رمز استعادة كلمة المرور - {config.APP_NAME}"
+    text = f"رمز استعادة كلمة المرور الخاص بك هو: {code}\nصالح لمدة 15 دقيقة. لا تشاركه مع أحد."
+    if smtp_user and smtp_pass:
+        host = os.environ.get("SMTP_HOST", "https://gmail.com").strip()
+        port = int(os.environ.get("SMTP_PORT", "465"))
+        msg = EmailMessage()
+        msg["Subject"] = subject; msg["From"] = smtp_user; msg["To"] = to
+        msg.set_content(text)
+        with smtplib.SMTP_SSL(host, port, timeout=15) as s:
+            s.login(smtp_user, smtp_pass)
+            s.send_message(msg)
+        return
+    if resend_key:
+        body = json.dumps({"from": "onboarding@resend.dev", "to": [to], "subject": subject, "text": text}).encode()
+        req = urllib.request.Request("https://resend.com", data=body, headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=15)
+        return
+    raise ValueError("خدمة البريد غير مهيّأة بعد، استخدم رمز الاستعادة الاحتياطي")
 
+def forgot_send(d):
+    email = (d.get("email") or "").strip().lower()
+    if not EMAIL.match(email): raise ValueError("أدخل بريداً إلكترونياً صحيحاً")
+    r = rows("select id,email from users where email=?", (email,))
+    if r:
+        uid = r[0]["id"]
+        recent = rows("select count(*) c from reset_codes where user_id=? and expires>?", (uid, time.time() - 2700))[0]["c"]
+        if recent >= 3: raise ValueError("تجاوزت الحد المسموح للطلبات، انتظر ساعة")
+        code = f"{secrets.randbelow(900000) + 100000}"
+        run("insert into reset_codes(user_id,code_hash,expires) values(?,?,?)", (uid, tok_hash(code), time.time() + 900))
+        send_reset_mail(email, code)
+    return {"ok": True, "msg": "إن كان البريد مسجلاً فقد أرسلنا رمز التحقق من 6 أرقام"}
+
+def code_reset(d):
+    email = (d.get("email") or "").strip().lower()
+    code = re.sub(r"\D", "", str(d.get("code") or ""))
+    pw = d.get("password") or ""
+    check_pw(pw)
+    r = rows("select id from users where email=?", (email,))
+    if not r or len(code) != 6:
+        time.sleep(1); raise ValueError("الرمز أو البريد غير صحيح")
+    uid = r[0]["id"]
+    rc = rows("select * from reset_codes where user_id=? and used=0 and expires>? order by id desc limit 1", (uid, time.time()))
+    if not rc or rc[0]["attempts"] >= 5:
+        time.sleep(1); raise ValueError("الرمز منتهي الصلاحية أو غير صحيح")
+    row = rc[0]
+    if not hmac.compare_digest(tok_hash(code), row["code_hash"]):
+        run("update reset_codes set attempts=attempts+1 where id=?", (row["id"],))
+        time.sleep(1); raise ValueError("الرمز غير صحيح")
+    salt = secrets.token_hex(16)
+    run("update reset_codes set used=1 where id=?", (row["id"],))
+    run("update users set salt=?, pw_hash=? where id=?", (salt, hash_pw(pw, salt), uid))
+    run("delete from sessions where user_id=?", (uid,))
+    return uid
 def reset_password(d):
     email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
     check_pw(pw)
     r = rows("select * from users where email=?", (email,))
     u = r[0] if r else None
     ok = hmac.compare_digest(hash_pw(norm_code(d.get("recovery")), (u or {}).get("recovery_salt") or "00" * 16), (u or {}).get("recovery_hash") or "x")
-    if not (u and ok): raise ValueError("البريد أو رمز الاستعادة غير صحيح")
+    if not (u and ok):
+        time.sleep(1); raise ValueError("البريد أو رمز الاستعادة غير صحيح")
     salt = secrets.token_hex(16)
     run("update users set salt=?, pw_hash=? where id=?", (salt, hash_pw(pw, salt), u["id"]))
     run("delete from sessions where user_id=?", (u["id"],))
@@ -91,10 +152,10 @@ def login(d):
     r = rows("select * from users where email=?", (email,))
     salt = r[0]["salt"] if r else "00" * 16
     ok = hmac.compare_digest(hash_pw(pw, salt), r[0]["pw_hash"] if r else "x")
-    if not (r and ok): raise ValueError("البريد أو كلمة المرور غير صحيحة")
+    if not (r and ok):
+        time.sleep(1); raise ValueError("البريد أو كلمة المرور غير صحيحة")
     return r[0]["id"]
 
-# ---------- planning ----------
 MERGED = """select p.*, coalesce(h.qty,p.qty_month) q, coalesce(h.selected,1) sel, coalesce(h.on_hand,0) oh
  from products p left join household_needs h on h.product_id=p.id and h.household_id=?"""
 
@@ -102,9 +163,7 @@ def _num(v, lo, hi, default):
     try: x = float(v)
     except (TypeError, ValueError): return default
     return default if not (lo <= x <= hi) else x
-
 def plan(hid, district_id, fuel=None, km_over=None):
-    """خطة هذا الأسبوع فقط: مقارنة متجر واحد مقابل متجرين + تذكير بكميات الأسابيع القادمة بلا أسعار."""
     fuel = config.FUEL_SAR_PER_KM if fuel is None else fuel
     stores = rows("select * from stores")
     km = {r["store_id"]: r["km"] for r in rows("select * from distances where district_id=?", (district_id,))}
@@ -204,12 +263,22 @@ def save_needs(hid, changes):
 
 def budget_status(hid, month):
     b = rows("select amount from household_budgets where household_id=? and month=?", (hid, month))
-    spent = rows("select coalesce(sum(amount),0) s from purchases where household_id=? and month=?", (hid, month))[0]["s"]
-    amount = b[0]["amount"] if b else None
+    cat_alloc = {r["category"]: r["amount"] for r in rows("select category, amount from budget_items where household_id=? and month=?", (hid, month))}
+    cat_spent = {r["category"]: r["s"] for r in rows("select coalesce(category,'أخرى') category, coalesce(sum(amount),0) s from purchases where household_id=? and month=? group by coalesce(category,'أخرى')", (hid, month))}
+    items_out = []
+    for cat in db.BUDGET_CATS:
+        alloc = round(cat_alloc.get(cat, 0.0), 2)
+        sp = round(cat_spent.get(cat, 0.0), 2)
+        rem = round(alloc - sp, 2)
+        pct = round(sp / alloc * 100, 1) if alloc > 0 else (100.0 if sp > 0 else 0.0)
+        items_out.append({"category": cat, "allocated": alloc, "spent": sp, "remaining": rem, "pct": pct, "warn80": alloc > 0 and pct >= 80, "over": alloc > 0 and rem < 0})
+    spent = round(sum(x["spent"] for x in items_out), 2)
+    items_total = round(sum(x["allocated"] for x in items_out), 2)
+    amount = items_total if items_total > 0 else (b[0]["amount"] if b else None)
     today = datetime.date.today()
     nxt = (today.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
     days_left = max(1, (nxt - today).days)
-    out = {"month": month, "budget": amount, "spent": round(spent, 2)}
+    out = {"month": month, "budget": amount, "spent": spent, "categories": db.BUDGET_CATS, "items": items_out}
     if amount is not None:
         rem = amount - spent
         out.update(remaining=round(rem, 2), daily=round(max(rem, 0) / days_left, 2), pct=round(spent / amount * 100, 1) if amount else 0, over=rem < 0)
@@ -217,28 +286,49 @@ def budget_status(hid, month):
     out["recent"] = rows("select p.*, s.name store from purchases p left join stores s on s.id=p.store_id where p.household_id=? and month=? order by p.id desc limit 15", (hid, month))
     return out
 
+def copy_prev_budget(hid, month):
+    prev_row = rows("select month from budget_items where household_id=? and month<? order by month desc limit 1", (hid, month))
+    if not prev_row:
+        prev_row = rows("select month from household_budgets where household_id=? and month<? order by month desc limit 1", (hid, month))
+    if not prev_row: raise ValueError("لا توجد ميزانية في شهر سابق لنسخها")
+    pm = prev_row[0]["month"]
+    c = db.conn()
+    try:
+        items = c.execute("select category, amount from budget_items where household_id=? and month=?", (hid, pm)).fetchall()
+        for it in items:
+            c.execute("insert into budget_items(household_id,month,category,amount) values(?,?,?,?) on conflict(household_id,month,category) do update set amount=excluded.amount", (hid, month, it["category"], it["amount"]))
+        b = c.execute("select amount from household_budgets where household_id=? and month=?", (hid, pm)).fetchone()
+        if b:
+            c.execute("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (hid, month, b["amount"]))
+        c.commit()
+    finally: c.close()
+    return pm
+
 def backup(hid):
     h = rows("select name from households where id=?", (hid,))[0]
     return {"app": "mira", "version": 1, "exported_at": datetime.datetime.now().isoformat(timespec="seconds"), "household": h["name"],
             "needs": rows("select p.name product, n.qty, n.selected, n.on_hand from household_needs n join products p on p.id=n.product_id where n.household_id=?", (hid,)),
             "budgets": rows("select month, amount from household_budgets where household_id=?", (hid,)),
-            "purchases": rows("select month, who, (select name from stores where id=store_id) store, amount, note, created_at from purchases where household_id=? order by id", (hid,))}
+            "budget_items": rows("select month, category, amount from budget_items where household_id=?", (hid,)),
+            "purchases": rows("select month, who, (select name from stores where id=store_id) store, coalesce(category,'أخرى') category, amount, note, created_at from purchases where household_id=? order by id", (hid,))}
 
 def restore(hid, d):
     if not isinstance(d, dict) or d.get("app") != "mira" or d.get("version") != 1: raise ValueError("ملف النسخة الاحتياطية غير صالح")
-    needs_, buds, purs = d.get("needs", []), d.get("budgets", []), d.get("purchases", [])
-    if not all(isinstance(x, list) for x in (needs_, buds, purs)) or len(needs_) > 1000 or len(buds) > 120 or len(purs) > 5000: raise ValueError("محتوى النسخة غير صالح")
+    needs_, buds, bitems, purs = d.get("needs", []), d.get("budgets", []), d.get("budget_items", []), d.get("purchases", [])
+    if not all(isinstance(x, list) for x in (needs_, buds, bitems, purs)) or len(needs_) > 1000 or len(buds) > 120 or len(purs) > 5000: raise ValueError("محتوى النسخة غير صالح")
     pm = {r["name"]: r["id"] for r in rows("select id,name from products")}; sm = {r["name"]: r["id"] for r in rows("select id,name from stores")}
     c = db.conn(); skipped = 0
     try:
-        c.execute("delete from household_needs where household_id=?", (hid,)); c.execute("delete from household_budgets where household_id=?", (hid,)); c.execute("delete from purchases where household_id=?", (hid,))
+        c.execute("delete from household_needs where household_id=?", (hid,)); c.execute("delete from household_budgets where household_id=?", (hid,))
+        c.execute("delete from budget_items where household_id=?", (hid,)); c.execute("delete from purchases where household_id=?", (hid,))
         for n in needs_:
             if n.get("product") in pm:
                 c.execute("insert into household_needs values(?,?,?,?,?)", (hid, pm[n["product"]], max(0, min(999, float(n["qty"]))), 1 if n.get("selected", 1) else 0, max(0, min(999, float(n.get("on_hand", 0))))))
             else: skipped += 1
         for b in buds: c.execute("insert into household_budgets values(?,?,?)", (hid, str(b["month"])[:7], max(0, float(b["amount"]))))
-        for p in purs: c.execute("insert into purchases(household_id,month,who,store_id,amount,note,created_at) values(?,?,?,?,?,?,?)",
-                                 (hid, str(p["month"])[:7], str(p.get("who") or "")[:40], sm.get(p.get("store")), max(0, float(p["amount"])), str(p.get("note") or "")[:200], p.get("created_at")))
+        for bi in bitems: c.execute("insert into budget_items values(?,?,?,?)", (hid, str(bi["month"])[:7], str(bi["category"])[:50], max(0, float(bi["amount"]))))
+        for p in purs: c.execute("insert into purchases(household_id,month,who,store_id,category,amount,note,created_at) values(?,?,?,?,?,?,?,?)",
+                                 (hid, str(p["month"])[:7], str(p.get("who") or "")[:40], sm.get(p.get("store")), str(p.get("category") or "أخرى")[:50], max(0, float(p["amount"])), str(p.get("note") or "")[:200], p.get("created_at")))
         c.commit()
     except Exception:
         c.rollback(); raise ValueError("تعذّر استعادة النسخة، لم يتغير شيء")
@@ -252,7 +342,6 @@ def prices_csv():
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 def import_csv(text):
-    """استيراد أسعار مع درع حماية: أي سعر يبتعد أكثر من 50% عن الحالي يُحجز للمراجعة اليدوية ولا يُطبَّق."""
     text = text.lstrip("\ufeff"); first = text.split("\n")[0]
     delim = "\t" if "\t" in first else (";" if ";" in first and "," not in first else ",")
     rd = csv.DictReader(io.StringIO(text), delimiter=delim)
@@ -280,6 +369,7 @@ def import_csv(text):
         c.commit()
     finally: c.close()
     return {"imported": ok, "held_for_review": len(held), "held": held[:50], "bad_lines": bad}
+
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -327,7 +417,8 @@ class H(BaseHTTPRequestHandler):
                 if not f.startswith(os.path.join(BASE, "static")) or not os.path.isfile(f): return self.send(404, {"error": "404"})
                 return self.send(200, open(f, "rb").read(), mimetypes.guess_type(f)[0] or "application/octet-stream", {"Cache-Control": "max-age=3600"})
             if p == "/api/meta":
-                return self.send(200, {"app": config.APP_NAME, "stores": rows("select * from stores"), "districts": rows("select * from districts"), "products": rows("select id,name from products order by category, brand, id")})
+                return self.send(200, {"app": config.APP_NAME, "stores": rows("select * from stores"), "districts": rows("select * from districts"),
+                                        "budget_cats": db.BUDGET_CATS, "products": rows("select id,name from products order by category, brand, id")})
             if p == "/api/auth/me":
                 us = user_from_token(self.token())
                 return self.send(200, me(us)) if us else self.send(401, {"error": "غير مسجّل"})
@@ -400,78 +491,14 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/restore": return self.send(200, restore(h, d))
             if p == "/api/needs_save": return self.send(200, {"saved": save_needs(h, d.get("changes"))})
             if p == "/api/budget":
-                assert rows("select role from users where id=?", (us["id"],))[0]["role"] == "owner", "الميزانية لصاحب الحساب فقط"
-                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
-                run("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (h, d.get("month") or month_now(), amt))
-                return self.send(200, {"ok": True})
-            if p == "/api/purchase":
-                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
-                run("insert into purchases(household_id,month,who,store_id,amount,note) values(?,?,?,?,?,?)", (h, d.get("month") or month_now(), (d.get("who") or us["name"])[:40], d.get("store_id"), amt, (d.get("note") or "")[:200]))
-                return self.send(200, {"ok": True})
-            if p == "/api/submit":
-                pr = float(d["price"]); assert 0 < pr < 5000
-                run("insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)", (int(d["product_id"]), int(d["store_id"]), pr, us["name"]))
-                return self.send(200, {"ok": True, "msg": "تم الاستلام وهو قيد المراجعة"})
-            self.send(404, {"error": "غير موجود"})
-        except (KeyError, ValueError, AssertionError, IndexError, json.JSONDecodeError, TypeError) as e:
-            self.send(400, {"error": str(e) if isinstance(e, ValueError) else "بيانات غير صالحة"})
-
-def main():
-    db.init()
-    if config.PRODUCTION and config.ADMIN_KEY == "change-me-now": raise SystemExit("غيّر MIRA_ADMIN_KEY قبل التشغيل في وضع الإنتاج")
-    srv = ThreadingHTTPServer((config.HOST, config.PORT), H)
-    print(f"{config.APP_NAME} يعمل على http://{config.HOST}:{config.PORT}")
-    try: srv.serve_forever()
-    except KeyboardInterrupt: pass
-
-if __name__ == "__main__": main()
-
-
-def send_reset_mail(to, code):
-    key = os.environ.get("RESEND_KEY", "").strip()
-    if not key:
-        raise ValueError("خدمة البريد غير مهيّأة")
-    body = json.dumps({
-        "from": "onboarding@resend.dev",
-        "to": [to],
-        "subject": "رمز استعادة كلمة المرور - وفر",
-        "text": "رمزك هو: " + code + "\nصالح لمدة 15 دقيقة.",
-    }).encode()
-    req = urllib.request.Request(
-        "https://api.resend.com/emails", data=body, method="POST",
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-    )
-    urllib.request.urlopen(req, timeout=10).read()
-    def forgot_send(d):
-    email = (d.get("email") or "").strip().lower()
-    if not EMAIL.match(email): raise ValueError("اكتب بريداً صحيحاً")
-    r = rows("select id from users where email=?", (email,))
-    if not r: return {"ok": True}
-    uid = r[0]["id"]
-    code = "%06d" % secrets.randbelow(1000000)
-    run("delete from reset_codes where user_id=?", (uid,))
-    run("insert into reset_codes(user_id,code_hash,expires) values(?,?,?)", (uid, tok_hash(code), time.time() + 900))
-    try:
-        send_reset_mail(email, code)
-    except Exception:
-        raise ValueError("تعذر إرسال البريد الآن، حاول لاحقاً")
-    return {"ok": True}
-
-def code_reset(d):
-    email = (d.get("email") or "").strip().lower()
-    code = (d.get("code") or "").strip()
-    new = d.get("password") or ""
-    check_pw(new)
-    r = rows("select id from users where email=?", (email,))
-    if not r: raise ValueError("الرمز غير صحيح أو منتهي")
-    uid = r[0]["id"]
-    c = rows("select * from reset_codes where user_id=? and used=0 and expires>?", (uid, time.time()))
-    if not c or c[0]["attempts"] >= 5: raise ValueError("الرمز غير صحيح أو منتهي")
-    if not hmac.compare_digest(c[0]["code_hash"], tok_hash(code)):
-        run("update reset_codes set attempts=attempts+1 where id=?", (c[0]["id"],))
-        raise ValueError("الرمز غير صحيح أو منتهي")
-    run("update reset_codes set used=1 where id=?", (c[0]["id"],))
-    salt = secrets.token_hex(16)
-    run("update users set salt=?, pw_hash=? where id=?", (salt, hash_pw(new, salt), uid))
-    run("delete from sessions where user_id=?", (uid,))
-    return uid
+                if rows("select role from users where id=?", (us["id"],))[0]["role"] != "owner":
+                    raise ValueError("تعديل الميزانية لصاحب الحساب فقط")
+                m = d.get("month") or month_now()
+                if isinstance(d.get("items"), dict):
+                    tot = 0.0
+                    c = db.conn()
+                    try:
+                        for cat, val in d["items"].items():
+                            if cat not in db.BUDGET_CATS: continue
+                            v = float(val or 0); assert 0 <= v < 10_000_000
+                            tot += v
