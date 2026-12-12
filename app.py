@@ -1,0 +1,414 @@
+import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+import config, db
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+HITS = collections.defaultdict(list)
+
+def limited(key, limit):
+    now = time.time(); h = [t for t in HITS[key] if now - t < 60]
+    h.append(now); HITS[key] = h
+    return len(h) > limit
+
+def rows(sql, a=()):
+    c = db.conn()
+    try: return [dict(r) for r in c.execute(sql, a).fetchall()]
+    finally: c.close()
+
+def run(sql, a=()):
+    c = db.conn()
+    try:
+        cur = c.execute(sql, a); c.commit(); return cur.lastrowid
+    finally: c.close()
+
+def month_now(): return datetime.date.today().strftime("%Y-%m")
+
+# ---------- auth ----------
+def hash_pw(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
+def tok_hash(t): return hashlib.sha256(t.encode()).hexdigest()
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def create_session(uid):
+    t = secrets.token_urlsafe(32)
+    run("insert into sessions(token_hash,user_id,expires) values(?,?,?)", (tok_hash(t), uid, time.time() + 30 * 86400))
+    return t
+
+def user_from_token(t):
+    if not t: return None
+    r = rows("select u.id,u.name,u.email,u.household_id from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires>?", (tok_hash(t), time.time()))
+    return r[0] if r else None
+
+def me(u):
+    h = rows("select id,name,invite_code from households where id=?", (u["household_id"],))[0]
+    return {"id": u["id"], "name": u["name"], "email": u["email"], "household": h,
+            "members": [m["name"] for m in rows("select name from users where household_id=? order by id", (u["household_id"],))]}
+
+ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+def norm_code(c): return re.sub(r"[^A-Z0-9]", "", (c or "").upper())
+def set_recovery(uid):
+    raw = "".join(secrets.choice(ALPHA) for _ in range(16)); salt = secrets.token_hex(16)
+    run("update users set recovery_salt=?, recovery_hash=? where id=?", (salt, hash_pw(raw, salt), uid))
+    return "-".join(raw[i:i + 4] for i in range(0, 16, 4))
+
+def reset_password(d):
+    email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
+    if len(pw) < 8: raise ValueError("كلمة المرور الجديدة 8 أحرف على الأقل")
+    r = rows("select * from users where email=?", (email,))
+    u = r[0] if r else None
+    ok = hmac.compare_digest(hash_pw(norm_code(d.get("recovery")), (u or {}).get("recovery_salt") or "00" * 16), (u or {}).get("recovery_hash") or "x")
+    if not (u and ok): raise ValueError("البريد أو رمز الاستعادة غير صحيح")
+    salt = secrets.token_hex(16)
+    run("update users set salt=?, pw_hash=? where id=?", (salt, hash_pw(pw, salt), u["id"]))
+    run("delete from sessions where user_id=?", (u["id"],))
+    return u["id"], set_recovery(u["id"])
+
+def register(d):
+    name = (d.get("name") or "").strip()[:60]; email = (d.get("email") or "").strip().lower()[:120]; pw = d.get("password") or ""
+    if len(name) < 2: raise ValueError("اكتب اسمك (حرفان على الأقل)")
+    if not EMAIL.match(email): raise ValueError("البريد الإلكتروني غير صحيح")
+    if len(pw) < 8: raise ValueError("كلمة المرور 8 أحرف على الأقل")
+    if rows("select 1 from users where email=?", (email,)): raise ValueError("هذا البريد مسجّل مسبقاً، سجّل الدخول")
+    code = (d.get("invite") or "").strip().upper()
+    if code:
+        h = rows("select id from households where invite_code=?", (code,))
+        if not h: raise ValueError("رمز الدعوة غير صحيح")
+        hid, role = h[0]["id"], "member"
+    else:
+        hid = run("insert into households(name,invite_code) values(?,?)", ("أسرة " + name, secrets.token_hex(3).upper())); role = "owner"
+    salt = secrets.token_hex(16)
+    uid = run("insert into users(name,email,salt,pw_hash,household_id,role) values(?,?,?,?,?,?)", (name, email, salt, hash_pw(pw, salt), hid, role))
+    return uid, set_recovery(uid)
+
+def login(d):
+    email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
+    r = rows("select * from users where email=?", (email,))
+    salt = r[0]["salt"] if r else "00" * 16
+    ok = hmac.compare_digest(hash_pw(pw, salt), r[0]["pw_hash"] if r else "x")
+    if not (r and ok): raise ValueError("البريد أو كلمة المرور غير صحيحة")
+    return r[0]["id"]
+
+# ---------- planning ----------
+MERGED = """select p.*, coalesce(h.qty,p.qty_month) q, coalesce(h.selected,1) sel, coalesce(h.on_hand,0) oh
+ from products p left join household_needs h on h.product_id=p.id and h.household_id=?"""
+
+def _num(v, lo, hi, default):
+    try: x = float(v)
+    except (TypeError, ValueError): return default
+    return default if not (lo <= x <= hi) else x
+
+def plan(hid, district_id, fuel=None, km_over=None):
+    """خطة هذا الأسبوع فقط: مقارنة متجر واحد مقابل متجرين + تذكير بكميات الأسابيع القادمة بلا أسعار."""
+    fuel = config.FUEL_SAR_PER_KM if fuel is None else fuel
+    stores = rows("select * from stores")
+    km = {r["store_id"]: r["km"] for r in rows("select * from distances where district_id=?", (district_id,))}
+    default_km = dict(km)
+    for k, v in (km_over or {}).items(): km[k] = v
+    prices = {(r["product_id"], r["store_id"]): r for r in rows("select * from prices")}
+    pname = {p["id"]: p["name"] for p in rows("select id,name from products")}
+    items, remind = [], {2: [], 3: [], 4: []}
+    for p in rows(MERGED + " order by p.category, p.id", (hid,)):
+        if p["sel"] != 1 or p["q"] <= 0: continue
+        need = max(0, p["q"] - p["oh"])
+        if need <= 0: continue
+        qty = need if p["kind"] == "monthly" else math.ceil(need / 4)
+        items.append({"id": p["id"], "name": p["name"], "qty": qty, "kind": p["kind"], "health": p["health"], "alt": pname.get(p["alt_id"])})
+        if p["kind"] == "weekly":
+            for w in remind: remind[w].append({"name": p["name"], "qty": qty})
+    trip = {s["id"]: round((km.get(s["id"]) or 0) * 2 * fuel, 2) for s in stores}
+    sname = {s["id"]: s["name"] for s in stores}
+    def price(pid, sid):
+        r = prices.get((pid, sid)); return r["price"] if r else None
+    singles = []
+    for s in stores:
+        tot, miss = 0.0, []
+        for it in items:
+            pr = price(it["id"], s["id"])
+            if pr is None: miss.append(it["name"])
+            else: tot += pr * it["qty"]
+        singles.append({"store_id": s["id"], "store": s["name"], "items_total": round(tot, 2), "trip": trip[s["id"]], "km": km.get(s["id"]),
+                        "grand": round(tot + trip[s["id"]], 2), "missing": miss})
+    singles.sort(key=lambda x: (len(x["missing"]) > 0, x["grand"]))
+    best_single = singles[0] if items else None
+    dual = None
+    ids = [s["id"] for s in stores]
+    for x in range(len(ids)):
+        for y in range(x + 1, len(ids)):
+            a_, b_ = ids[x], ids[y]; tot, miss, assign = 0.0, [], {a_: [], b_: []}
+            for it in items:
+                cand = [(price(it["id"], s), s) for s in (a_, b_) if price(it["id"], s) is not None]
+                if not cand: miss.append(it["name"]); continue
+                pr, s = min(cand); tot += pr * it["qty"]
+                assign[s].append({"name": it["name"], "qty": it["qty"], "price": pr, "line": round(pr * it["qty"], 2)})
+            t = round(tot + trip[a_] + trip[b_], 2)
+            key = (len(miss), t)
+            if dual is None or key < dual["key"]:
+                dual = {"key": key, "ids": (a_, b_), "assign": assign, "items_total": round(tot, 2), "trip": round(trip[a_] + trip[b_], 2), "grand": t, "missing": miss}
+    out_dual = None
+    if dual and best_single:
+        bs = best_single["store_id"]
+        groups = []
+        for sid in dual["ids"]:
+            lst = dual["assign"][sid]
+            for l in lst:
+                it = next(i for i in items if i["name"] == l["name"]); sp = price(it["id"], bs)
+                l["saves_vs_best"] = round((sp - l["price"]) * l["qty"], 2) if sp is not None else None
+            groups.append({"store": sname[sid], "km": km.get(sid), "trip": trip[sid], "items": lst, "sum": round(sum(l["line"] for l in lst), 2)})
+        extra = round(dual["trip"] - best_single["trip"], 2)
+        saving = round(best_single["grand"] - dual["grand"], 2)
+        out_dual = {"groups": groups, "items_total": dual["items_total"], "trip": dual["trip"], "grand": dual["grand"], "missing": dual["missing"],
+                    "extra_trip_vs_single": extra, "net_saving": saving}
+        if saving >= 1: verdict = f"توزيع السلة على {groups[0]['store']} و{groups[1]['store']} يوفّر لك {saving} ر.س صافياً بعد تكلفة المشوار الإضافي ({extra} ر.س)."
+        else: verdict = f"الأفضل متجر واحد: {best_single['store']}. التوزيع على متجرين لا يعوّض تكلفة المشوار الإضافي."
+        out_dual["verdict"] = verdict; out_dual["recommend_dual"] = saving >= 1
+    return {"count": len(items), "fuel_per_km": fuel, "stores_km": [{"store_id": s["id"], "store": s["name"], "default_km": default_km.get(s["id"]), "km": km.get(s["id"])} for s in stores],
+            "singles": singles, "best_single": best_single, "dual": out_dual,
+            "reminders": [{"week": w, "items": remind[w]} for w in (2, 3, 4)],
+            "note": "أسعار هذا الأسبوع فقط. العروض تتغير أسبوعياً، لذلك لا تُسعَّر الأسابيع القادمة."}
+
+def needs(hid, district_id):
+    km = {r["store_id"]: r["km"] for r in rows("select * from distances where district_id=?", (district_id,))}
+    stores = {s["id"]: s["name"] for s in rows("select * from stores")}
+    pr = {}
+    for r in rows("select * from prices"): pr.setdefault(r["product_id"], []).append(r)
+    out = []
+    for p in rows(MERGED + " order by p.category, p.brand, p.id", (hid,)):
+        lst = sorted([{"store_id": r["store_id"], "store": stores[r["store_id"]], "price": r["price"], "offer": r["offer"],
+                       "km": km.get(r["store_id"]), "source": r["source"], "updated": (r["updated_at"] or "")[:10]} for r in pr.get(p["id"], [])], key=lambda x: (x["price"], x["km"] or 99))
+        near = min(lst, key=lambda x: x["km"] if x["km"] is not None else 99) if lst else None
+        item = p["name"].replace((p["brand"] or "") + " ", "", 1).replace(" " + (p["size"] or "\0"), "", 1)
+        out.append({"id": p["id"], "name": p["name"], "item": item, "brand": p["brand"] or "أخرى", "size": p["size"],
+                    "category": p["category"] or "أخرى", "kind": p["kind"], "qty": p["q"], "on_hand": p["oh"], "selected": p["sel"],
+                    "health": p["health"], "best": lst[0] if lst else None, "nearest": near, "prices": lst})
+    return out
+
+def save_needs(hid, changes):
+    if not isinstance(changes, list) or len(changes) > 600: raise ValueError("تغييرات غير صالحة")
+    c = db.conn()
+    try:
+        cur = {r["id"]: r for r in c.execute(MERGED, (hid,)).fetchall()}
+        for ch in changes:
+            pid = int(ch["product_id"]); p = cur[pid]
+            q = max(0, min(999, float(ch.get("qty", p["q"])))); oh = max(0, min(999, float(ch.get("on_hand", p["oh"]))))
+            sel = 1 if ch.get("selected", p["sel"]) else 0
+            c.execute("insert into household_needs(household_id,product_id,qty,selected,on_hand) values(?,?,?,?,?) on conflict(household_id,product_id) do update set qty=excluded.qty,selected=excluded.selected,on_hand=excluded.on_hand", (hid, pid, q, sel, oh))
+        c.commit()
+    finally: c.close()
+    return len(changes)
+
+def budget_status(hid, month):
+    b = rows("select amount from household_budgets where household_id=? and month=?", (hid, month))
+    spent = rows("select coalesce(sum(amount),0) s from purchases where household_id=? and month=?", (hid, month))[0]["s"]
+    amount = b[0]["amount"] if b else None
+    today = datetime.date.today()
+    nxt = (today.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
+    days_left = max(1, (nxt - today).days)
+    out = {"month": month, "budget": amount, "spent": round(spent, 2)}
+    if amount is not None:
+        rem = amount - spent
+        out.update(remaining=round(rem, 2), daily=round(max(rem, 0) / days_left, 2), pct=round(spent / amount * 100, 1) if amount else 0, over=rem < 0)
+    out["by_member"] = rows("select coalesce(who,'-') who, sum(amount) total from purchases where household_id=? and month=? group by who", (hid, month))
+    out["recent"] = rows("select p.*, s.name store from purchases p left join stores s on s.id=p.store_id where p.household_id=? and month=? order by p.id desc limit 15", (hid, month))
+    return out
+
+def backup(hid):
+    h = rows("select name from households where id=?", (hid,))[0]
+    return {"app": "mira", "version": 1, "exported_at": datetime.datetime.now().isoformat(timespec="seconds"), "household": h["name"],
+            "needs": rows("select p.name product, n.qty, n.selected, n.on_hand from household_needs n join products p on p.id=n.product_id where n.household_id=?", (hid,)),
+            "budgets": rows("select month, amount from household_budgets where household_id=?", (hid,)),
+            "purchases": rows("select month, who, (select name from stores where id=store_id) store, amount, note, created_at from purchases where household_id=? order by id", (hid,))}
+
+def restore(hid, d):
+    if not isinstance(d, dict) or d.get("app") != "mira" or d.get("version") != 1: raise ValueError("ملف النسخة الاحتياطية غير صالح")
+    needs_, buds, purs = d.get("needs", []), d.get("budgets", []), d.get("purchases", [])
+    if not all(isinstance(x, list) for x in (needs_, buds, purs)) or len(needs_) > 1000 or len(buds) > 120 or len(purs) > 5000: raise ValueError("محتوى النسخة غير صالح")
+    pm = {r["name"]: r["id"] for r in rows("select id,name from products")}; sm = {r["name"]: r["id"] for r in rows("select id,name from stores")}
+    c = db.conn(); skipped = 0
+    try:
+        c.execute("delete from household_needs where household_id=?", (hid,)); c.execute("delete from household_budgets where household_id=?", (hid,)); c.execute("delete from purchases where household_id=?", (hid,))
+        for n in needs_:
+            if n.get("product") in pm:
+                c.execute("insert into household_needs values(?,?,?,?,?)", (hid, pm[n["product"]], max(0, min(999, float(n["qty"]))), 1 if n.get("selected", 1) else 0, max(0, min(999, float(n.get("on_hand", 0))))))
+            else: skipped += 1
+        for b in buds: c.execute("insert into household_budgets values(?,?,?)", (hid, str(b["month"])[:7], max(0, float(b["amount"]))))
+        for p in purs: c.execute("insert into purchases(household_id,month,who,store_id,amount,note,created_at) values(?,?,?,?,?,?,?)",
+                                 (hid, str(p["month"])[:7], str(p.get("who") or "")[:40], sm.get(p.get("store")), max(0, float(p["amount"])), str(p.get("note") or "")[:200], p.get("created_at")))
+        c.commit()
+    except Exception:
+        c.rollback(); raise ValueError("تعذّر استعادة النسخة، لم يتغير شيء")
+    finally: c.close()
+    return {"needs": len(needs_) - skipped, "skipped": skipped, "budgets": len(buds), "purchases": len(purs)}
+
+def prices_csv():
+    out = io.StringIO(); w = csv.writer(out); w.writerow(["product", "store", "price", "offer"])
+    for r in rows("select p.name pn, s.name sn, pr.price, pr.offer from prices pr join products p on p.id=pr.product_id join stores s on s.id=pr.store_id order by p.id, s.id"):
+        w.writerow([r["pn"], r["sn"], r["price"], r["offer"]])
+    return ("\ufeff" + out.getvalue()).encode("utf-8")
+
+def import_csv(text):
+    """استيراد أسعار مع درع حماية: أي سعر يبتعد أكثر من 50% عن الحالي يُحجز للمراجعة اليدوية ولا يُطبَّق."""
+    text = text.lstrip("\ufeff"); first = text.split("\n")[0]
+    delim = "\t" if "\t" in first else (";" if ";" in first and "," not in first else ",")
+    rd = csv.DictReader(io.StringIO(text), delimiter=delim)
+    if not rd.fieldnames or not {"product", "store", "price"}.issubset({f.strip() for f in rd.fieldnames}):
+        raise ValueError("الأعمدة المطلوبة: product, store, price (و offer اختياري)")
+    pm = {r["name"]: r["id"] for r in rows("select id,name from products")}; sm = {r["name"]: r["id"] for r in rows("select id,name from stores")}
+    cur = {(r["product_id"], r["store_id"]): r["price"] for r in rows("select product_id,store_id,price from prices")}
+    pend = {(r["product_id"], r["store_id"], r["price"]) for r in rows("select product_id,store_id,price from submissions where status='pending'")}
+    ok, held, bad = 0, [], []; c = db.conn()
+    try:
+        for i, r in enumerate(rd, 2):
+            try:
+                pid, sid = pm[r["product"].strip()], sm[r["store"].strip()]
+                price = float(str(r["price"]).replace(",", ".").strip())
+                if not (0 < price < 5000): raise ValueError
+                off = 1 if str(r.get("offer", "0")).strip() in ("1", "true", "نعم") else 0
+                old = cur.get((pid, sid))
+                if old and abs(price - old) / old > 0.5:
+                    if (pid, sid, price) not in pend:
+                        c.execute("insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)", (pid, sid, price, "استيراد آلي")); pend.add((pid, sid, price))
+                    held.append({"line": i, "product": r["product"].strip(), "store": r["store"].strip(), "old": old, "new": price}); continue
+                c.execute("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,?,'csv')
+                  on conflict(product_id,store_id) do update set price=excluded.price, offer=excluded.offer, source='csv', updated_at=CURRENT_TIMESTAMP""", (pid, sid, price, off)); ok += 1
+            except Exception: bad.append(i)
+        c.commit()
+    finally: c.close()
+    return {"imported": ok, "held_for_review": len(held), "held": held[:50], "bad_lines": bad}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body, ctype="application/json; charset=utf-8", extra=None, cookie=None):
+        if not isinstance(body, (bytes, bytearray)): body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Frame-Options", "DENY"); self.send_header("Referrer-Policy", "same-origin")
+        if ctype.startswith("application/json"): self.send_header("Cache-Control", "no-store")
+        if config.PRODUCTION: self.send_header("Strict-Transport-Security", "max-age=31536000")
+        if cookie is not None:
+            self.send_header("Set-Cookie", f"mira_s={cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age={30*86400 if cookie else 0}" + ("; Secure" if config.PRODUCTION else ""))
+        for k, v in (extra or {}).items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(body)
+    def fill(self, t):
+        for k, v in (("APP", config.APP_NAME), ("OWNER", config.OWNER), ("PHONE", config.OWNER_PHONE), ("TAG", config.TAGLINE)): t = t.replace("{{%s}}" % k, v)
+        return t
+    def token(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "mira_s": return v
+    def user(self):
+        u = user_from_token(self.token())
+        if not u: self.send(401, {"error": "سجّل الدخول أولاً"})
+        return u
+    def admin(self):
+        ok = hmac.compare_digest(self.headers.get("X-Admin-Key") or "", config.ADMIN_KEY)
+        if not ok: self.send(403, {"error": "مفتاح المدير غير صحيح"})
+        return ok
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 2_000_000: raise ValueError("الملف كبير")
+        return self.rfile.read(n).decode("utf-8", "replace")
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query); p = u.path
+        try:
+            if p == "/healthz": return self.send(200, {"status": "ok", "app": config.APP_NAME})
+            if p in ("/privacy", "/terms"):
+                return self.send(200, self.fill(open(os.path.join(BASE, "templates", p[1:] + ".html"), encoding="utf-8").read()).encode(), "text/html; charset=utf-8")
+            if p in ("/manifest.json", "/sw.js"):
+                return self.send(200, open(os.path.join(BASE, "static", p[1:]), "rb").read(), "application/manifest+json" if p.endswith("json") else "text/javascript")
+            if p == "/":
+                return self.send(200, self.fill(open(os.path.join(BASE, "templates", "index.html"), encoding="utf-8").read()).encode(), "text/html; charset=utf-8")
+            if p.startswith("/static/"):
+                f = os.path.normpath(os.path.join(BASE, p.lstrip("/")))
+                if not f.startswith(os.path.join(BASE, "static")) or not os.path.isfile(f): return self.send(404, {"error": "404"})
+                return self.send(200, open(f, "rb").read(), mimetypes.guess_type(f)[0] or "application/octet-stream", {"Cache-Control": "max-age=3600"})
+            if p == "/api/meta":
+                return self.send(200, {"app": config.APP_NAME, "stores": rows("select * from stores"), "districts": rows("select * from districts"), "products": rows("select id,name from products order by category, brand, id")})
+            if p == "/api/auth/me":
+                us = user_from_token(self.token())
+                return self.send(200, me(us)) if us else self.send(401, {"error": "غير مسجّل"})
+            if p.startswith("/api/admin/"):
+                if not self.admin(): return
+                if p == "/api/admin/submissions": return self.send(200, rows("select s.*, p.name product, st.name store from submissions s join products p on p.id=s.product_id join stores st on st.id=s.store_id where s.status='pending' order by s.id"))
+                if p == "/api/admin/prices.csv": return self.send(200, prices_csv(), "text/csv; charset=utf-8", {"Content-Disposition": "attachment; filename=prices.csv"})
+                if p == "/api/admin/prices": return self.send(200, rows("select pr.id, p.name product, s.name store, pr.price, pr.offer, pr.source, pr.updated_at from prices pr join products p on p.id=pr.product_id join stores s on s.id=pr.store_id order by p.id, s.id"))
+            if p in ("/api/needs", "/api/plan", "/api/budget", "/api/backup"):
+                us = self.user()
+                if not us: return
+                h = us["household_id"]
+                if p == "/api/needs": return self.send(200, needs(h, int(q.get("district", ["1"])[0])))
+                if p == "/api/plan":
+                    km_over = {}
+                    for part in (q.get("km", [""])[0]).split(","):
+                        k, _, v = part.partition(":")
+                        if k.isdigit() and _num(v, 0, 300, None) is not None: km_over[int(k)] = float(v)
+                    return self.send(200, plan(h, int(q["district"][0]), _num(q.get("fuel", [None])[0], 0, 20, None), km_over))
+                if p == "/api/backup":
+                    body = json.dumps(backup(h), ensure_ascii=False, indent=1).encode()
+                    return self.send(200, body, "application/json; charset=utf-8", {"Content-Disposition": "attachment; filename=mira-backup.json"})
+                return self.send(200, budget_status(h, q.get("month", [month_now()])[0]))
+            self.send(404, {"error": "غير موجود"})
+        except Exception as e: self.send(400, {"error": str(e)})
+    def do_POST(self):
+        p = urlparse(self.path).path; ip = self.client_address[0]
+        if limited(ip, config.RATE_LIMIT_PER_MIN): return self.send(429, {"error": "طلبات كثيرة، حاول بعد قليل"})
+        try:
+            raw = self.body()
+            if p == "/api/admin/import":
+                if not self.admin(): return
+                return self.send(200, import_csv(raw))
+            if "application/json" not in (self.headers.get("Content-Type") or ""): return self.send(415, {"error": "نوع الطلب غير مدعوم"})
+            d = json.loads(raw or "{}")
+            if p in ("/api/auth/register", "/api/auth/login", "/api/auth/reset"):
+                if limited("auth" + ip, config.AUTH_LIMIT_PER_MIN): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
+                if p.endswith("register"): uid, rc = register(d)
+                elif p.endswith("reset"): uid, rc = reset_password(d)
+                else: uid, rc = login(d), None
+                return self.send(200, {"ok": True, "recovery": rc}, cookie=create_session(uid))
+            if p == "/api/auth/logout":
+                if self.token(): run("delete from sessions where token_hash=?", (tok_hash(self.token()),))
+                return self.send(200, {"ok": True}, cookie="")
+            if p.startswith("/api/admin/review"):
+                if not self.admin(): return
+                s = rows("select * from submissions where id=?", (int(d["id"]),))[0]
+                if d["approve"]:
+                    old = rows("select price from prices where product_id=? and store_id=?", (s["product_id"], s["store_id"]))
+                    if old and abs(s["price"] - old[0]["price"]) / old[0]["price"] > 0.5 and not d.get("force"):
+                        return self.send(409, {"error": "السعر يبتعد أكثر من 50% عن الحالي. هل تريد قبوله رغم ذلك؟"})
+                    run("""insert into prices(product_id,store_id,price,source) values(?,?,?,'community')
+                      on conflict(product_id,store_id) do update set price=excluded.price, source='community', updated_at=CURRENT_TIMESTAMP""", (s["product_id"], s["store_id"], s["price"]))
+                run("update submissions set status=? where id=?", ("approved" if d["approve"] else "rejected", s["id"]))
+                return self.send(200, {"ok": True})
+            us = self.user()
+            if not us: return
+            h = us["household_id"]
+            if p == "/api/auth/recovery_new":
+                if limited("rc" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
+                r = rows("select * from users where id=?", (us["id"],))[0]
+                if not hmac.compare_digest(hash_pw(d.get("password") or "", r["salt"]), r["pw_hash"]): raise ValueError("كلمة المرور غير صحيحة")
+                return self.send(200, {"recovery": set_recovery(us["id"])})
+            if p == "/api/restore": return self.send(200, restore(h, d))
+            if p == "/api/needs_save": return self.send(200, {"saved": save_needs(h, d.get("changes"))})
+            if p == "/api/budget":
+                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
+                run("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (h, d.get("month") or month_now(), amt))
+                return self.send(200, {"ok": True})
+            if p == "/api/purchase":
+                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
+                run("insert into purchases(household_id,month,who,store_id,amount,note) values(?,?,?,?,?,?)", (h, d.get("month") or month_now(), (d.get("who") or us["name"])[:40], d.get("store_id"), amt, (d.get("note") or "")[:200]))
+                return self.send(200, {"ok": True})
+            if p == "/api/submit":
+                pr = float(d["price"]); assert 0 < pr < 5000
+                run("insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)", (int(d["product_id"]), int(d["store_id"]), pr, us["name"]))
+                return self.send(200, {"ok": True, "msg": "تم الاستلام وهو قيد المراجعة"})
+            self.send(404, {"error": "غير موجود"})
+        except (KeyError, ValueError, AssertionError, IndexError, json.JSONDecodeError, TypeError) as e:
+            self.send(400, {"error": str(e) if isinstance(e, ValueError) else "بيانات غير صالحة"})
+
+def main():
+    db.init()
+    if config.PRODUCTION and config.ADMIN_KEY == "change-me-now": raise SystemExit("غيّر MIRA_ADMIN_KEY قبل التشغيل في وضع الإنتاج")
+    srv = ThreadingHTTPServer((config.HOST, config.PORT), H)
+    print(f"{config.APP_NAME} يعمل على http://{config.HOST}:{config.PORT}")
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+
+if __name__ == "__main__": main()

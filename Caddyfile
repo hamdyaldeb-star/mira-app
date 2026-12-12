@@ -1,0 +1,4 @@
+# استبدل النطاق بنطاقك؛ يصدر Caddy شهادة HTTPS تلقائياً
+example.com {
+    reverse_proxy mira:8000
+}

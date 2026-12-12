@@ -1,0 +1,38 @@
+name: weekly-prices
+on:
+  schedule:
+    - cron: "0 0 * * 4"      # الخميس 00:00 UTC = 03:00 فجراً بتوقيت جدة
+  workflow_dispatch: {}       # تشغيل يدوي للتجربة من تبويب Actions
+permissions:
+  contents: read
+jobs:
+  push-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: توليد الأسعار الآلية (إن وُجدت مصادر)
+        run: python tools/scraper.py
+      - name: إرسال الأسعار إلى التطبيق
+        env:
+          MIRA_URL: ${{ secrets.MIRA_URL }}
+          MIRA_ADMIN_KEY: ${{ secrets.MIRA_ADMIN_KEY }}
+        run: |
+          set -u
+          [ -n "$MIRA_URL" ] && [ -n "$MIRA_ADMIN_KEY" ] || { echo "::error::أضف السرّين MIRA_URL و MIRA_ADMIN_KEY"; exit 1; }
+          sent=0
+          for f in feed/prices.csv feed/prices_auto.csv; do
+            [ -f "$f" ] || continue
+            [ "$(wc -l < "$f")" -gt 1 ] || { echo "تخطّي $f (فارغ)"; continue; }
+            ok=0
+            for i in 1 2 3 4 5; do
+              code=$(curl -s -o resp.json -w "%{http_code}" --max-time 90 -X POST "$MIRA_URL/api/admin/import" \
+                -H "X-Admin-Key: $MIRA_ADMIN_KEY" -H "Content-Type: text/csv; charset=utf-8" --data-binary @"$f" || echo 000)
+              if [ "$code" = "200" ]; then cat resp.json; echo; ok=1; sent=$((sent+1)); break; fi
+              echo "محاولة $i فشلت (HTTP $code) - انتظار لإيقاظ الخادم"; sleep 45
+            done
+            [ "$ok" = "1" ] || { echo "::error::تعذّر إرسال $f"; exit 1; }
+          done
+          echo "ملفات مُرسلة: $sent"

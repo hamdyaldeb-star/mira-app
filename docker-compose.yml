@@ -1,0 +1,13 @@
+services:
+  mira:
+    build: .
+    restart: always
+    env_file: .env
+    volumes: [mira_data:/data]
+  caddy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80","443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile", caddy_data:/data]
+    depends_on: [mira]
+volumes: {mira_data: {}, caddy_data: {}}
