@@ -502,3 +502,41 @@ class H(BaseHTTPRequestHandler):
                             if cat not in db.BUDGET_CATS: continue
                             v = float(val or 0); assert 0 <= v < 10_000_000
                             tot += v
+                            c.execute("insert into budget_items(household_id,month,category,amount) values(?,?,?,?) on conflict(household_id,month,category) do update set amount=excluded.amount", (h, m, cat, v))
+                        c.execute("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (h, m, tot))
+                        c.commit()
+                    finally:
+                        c.close()
+                    audit(h, us["id"], "budget_items", f"{m}:{tot}")
+                    return self.send(200, {"ok": True, "total": tot})
+                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
+                run("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (h, m, amt))
+                audit(h, us["id"], "budget", f"{m}:{amt}")
+                return self.send(200, {"ok": True})
+            if p == "/api/budget_copy":
+                if rows("select role from users where id=?", (us["id"],))[0]["role"] != "owner":
+                    raise ValueError("تعديل الميزانية لصاحب الحساب فقط")
+                pm = copy_prev_budget(h, d.get("month") or month_now())
+                return self.send(200, {"ok": True, "copied_from": pm})
+            if p == "/api/purchase":
+                amt = float(d["amount"]); assert 0 <= amt < 10_000_000
+                cat = d.get("category") if d.get("category") in db.BUDGET_CATS else "أخرى"
+                run("insert into purchases(household_id,month,who,store_id,category,amount,note) values(?,?,?,?,?,?,?)", (h, d.get("month") or month_now(), (d.get("who") or us["name"])[:40], d.get("store_id"), cat, amt, (d.get("note") or "")[:200]))
+                return self.send(200, {"ok": True})
+            if p == "/api/submit":
+                pr = float(d["price"]); assert 0 < pr < 5000
+                run("insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)", (int(d["product_id"]), int(d["store_id"]), pr, us["name"]))
+                return self.send(200, {"ok": True, "msg": "تم الاستلام وهو قيد المراجعة"})
+            self.send(404, {"error": "غير موجود"})
+        except (KeyError, ValueError, AssertionError, IndexError, json.JSONDecodeError, TypeError) as e:
+            self.send(400, {"error": str(e) if isinstance(e, ValueError) else "بيانات غير صالحة"})
+
+def main():
+    db.init()
+    if config.PRODUCTION and config.ADMIN_KEY == "change-me-now": raise SystemExit("غيّر MIRA_ADMIN_KEY قبل التشغيل في وضع الإنتاج")
+    srv = ThreadingHTTPServer((config.HOST, config.PORT), H)
+    print(f"{config.APP_NAME} يعمل على http://{config.HOST}:{config.PORT}")
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+
+if __name__ == "__main__": main()
