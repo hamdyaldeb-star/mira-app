@@ -27,7 +27,11 @@ def month_now(): return datetime.date.today().strftime("%Y-%m")
 # ---------- auth ----------
 def hash_pw(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
 def tok_hash(t): return hashlib.sha256(t.encode()).hexdigest()
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$") WEAK = {"1234567890", "0123456789", "password12", "qwerty1234", "1111111111", "1234123412", "aaaaaaaaaa"}
+
+def check_pw(pw):
+    if len(pw) < 10: raise ValueError("كلمة المرور 10 أحرف على الأقل")
+    if pw.lower() in WEAK: raise ValueError("كلمة المرور شائعة جداً، اختر غيرها")
 
 def create_session(uid):
     t = secrets.token_urlsafe(32)
@@ -53,7 +57,7 @@ def set_recovery(uid):
 
 def reset_password(d):
     email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
-    if len(pw) < 8: raise ValueError("كلمة المرور الجديدة 8 أحرف على الأقل")
+    check_pw(pw)
     r = rows("select * from users where email=?", (email,))
     u = r[0] if r else None
     ok = hmac.compare_digest(hash_pw(norm_code(d.get("recovery")), (u or {}).get("recovery_salt") or "00" * 16), (u or {}).get("recovery_hash") or "x")
@@ -67,7 +71,7 @@ def register(d):
     name = (d.get("name") or "").strip()[:60]; email = (d.get("email") or "").strip().lower()[:120]; pw = d.get("password") or ""
     if len(name) < 2: raise ValueError("اكتب اسمك (حرفان على الأقل)")
     if not EMAIL.match(email): raise ValueError("البريد الإلكتروني غير صحيح")
-    if len(pw) < 8: raise ValueError("كلمة المرور 8 أحرف على الأقل")
+    check_pw(pw)
     if rows("select 1 from users where email=?", (email,)): raise ValueError("هذا البريد مسجّل مسبقاً، سجّل الدخول")
     code = (d.get("invite") or "").strip().upper()
     if code:
