@@ -36,6 +36,7 @@ def check_pw(pw):
 
 def create_session(uid):
     t = secrets.token_urlsafe(32)
+    run("delete from sessions where expires<?", (time.time(),))
     run("insert into sessions(token_hash,user_id,expires) values(?,?,?)", (tok_hash(t), uid, time.time() + 30 * 86400))
     return t
 
