@@ -27,7 +27,8 @@ def month_now(): return datetime.date.today().strftime("%Y-%m")
 # ---------- auth ----------
 def hash_pw(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
 def tok_hash(t): return hashlib.sha256(t.encode()).hexdigest()
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$") WEAK = {"1234567890", "0123456789", "password12", "qwerty1234", "1111111111", "1234123412", "aaaaaaaaaa"}
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+WEAK = {"1234567890", "0123456789", "password12", "qwerty1234", "1111111111", "1234123412", "aaaaaaaaaa"}
 
 def check_pw(pw):
     if len(pw) < 10: raise ValueError("كلمة المرور 10 أحرف على الأقل")
