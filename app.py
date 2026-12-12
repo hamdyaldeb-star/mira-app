@@ -362,6 +362,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, import_csv(raw))
             if "application/json" not in (self.headers.get("Content-Type") or ""): return self.send(415, {"error": "نوع الطلب غير مدعوم"})
             d = json.loads(raw or "{}")
+                if p == "/api/auth/forgot":
+                if limited("fg" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
+                return self.send(200, forgot_send(d))
+            if p == "/api/auth/code_reset":
+                if limited("fg" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
+                return self.send(200, {"ok": True}, cookie=create_session(code_reset(d)))
             if p in ("/api/auth/register", "/api/auth/login", "/api/auth/reset"):
                 if limited("auth" + ip, config.AUTH_LIMIT_PER_MIN): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
                 if p.endswith("register"): uid, rc = register(d)
