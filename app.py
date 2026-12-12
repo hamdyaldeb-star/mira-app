@@ -394,6 +394,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/restore": return self.send(200, restore(h, d))
             if p == "/api/needs_save": return self.send(200, {"saved": save_needs(h, d.get("changes"))})
             if p == "/api/budget":
+                assert rows("select role from users where id=?", (us["id"],))[0]["role"] == "owner", "الميزانية لصاحب الحساب فقط"
                 amt = float(d["amount"]); assert 0 <= amt < 10_000_000
                 run("insert into household_budgets(household_id,month,amount) values(?,?,?) on conflict(household_id,month) do update set amount=excluded.amount", (h, d.get("month") or month_now(), amt))
                 return self.send(200, {"ok": True})
