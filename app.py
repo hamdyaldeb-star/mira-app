@@ -418,3 +418,20 @@ def main():
     except KeyboardInterrupt: pass
 
 if __name__ == "__main__": main()
+
+
+def send_reset_mail(to, code):
+    key = os.environ.get("RESEND_KEY", "").strip()
+    if not key:
+        raise ValueError("خدمة البريد غير مهيّأة")
+    body = json.dumps({
+        "from": "onboarding@resend.dev",
+        "to": [to],
+        "subject": "رمز استعادة كلمة المرور - وفر",
+        "text": "رمزك هو: " + code + "\nصالح لمدة 15 دقيقة.",
+    }).encode()
+    req = urllib.request.Request(
+        "https://api.resend.com/emails", data=body, method="POST",
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    )
+    urllib.request.urlopen(req, timeout=10).read()
