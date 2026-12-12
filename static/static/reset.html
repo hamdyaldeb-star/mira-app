@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استعادة كلمة المرور - وفر</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f6f7f9;margin:0;padding:24px}
+.card{max-width:420px;margin:auto;background:#fff;padding:24px;border-radius:14px;box-shadow:0 2px 12px #0001}
+h2{margin:0 0 14px}input{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
+button{width:100%;padding:12px;margin-top:8px;background:#0a7d4f;color:#fff;border:0;border-radius:8px;font-size:16px}
+#msg{margin-top:12px;font-size:14px;min-height:20px}
+</style></head><body>
+<div class="card">
+<h2>استعادة كلمة المرور</h2>
+<input id="email" type="email" placeholder="بريدك الإلكتروني">
+<button onclick="sendCode()">أرسل الرمز إلى بريدي</button>
+<hr>
+<input id="code" inputmode="numeric" placeholder="الرمز المكوّن من 6 أرقام">
+<input id="pw" type="password" placeholder="كلمة المرور الجديدة">
+<button onclick="doReset()">تعيين كلمة المرور</button>
+<div id="msg"></div>
+</div>
+<script>
+const m=document.getElementById('msg');
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json();}
+async function sendCode(){
+  m.textContent='جارٍ الإرسال...';
+  try{const j=await post('/api/auth/forgot',{email:document.getElementById('email').value});
+    m.textContent=j.error?j.error:'تم إرسال الرمز، تفقد بريدك.';}catch(e){m.textContent='تعذر الاتصال';}
+}
+async function doReset(){
+  m.textContent='جارٍ التحقق...';
+  try{const j=await post('/api/auth/code_reset',{email:document.getElementById('email').value,code:document.getElementById('code').value,password:document.getElementById('pw').value});
+    m.textContent=j.error?j.error:'تم التغيير بنجاح، يمكنك الدخول الآن.';}catch(e){m.textContent='تعذر الاتصال';}
+}
+</script></body></html>
