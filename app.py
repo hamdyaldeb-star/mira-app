@@ -441,3 +441,36 @@ def send_reset_mail(to, code):
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
     urllib.request.urlopen(req, timeout=10).read()
+    def forgot_send(d):
+    email = (d.get("email") or "").strip().lower()
+    if not EMAIL.match(email): raise ValueError("اكتب بريداً صحيحاً")
+    r = rows("select id from users where email=?", (email,))
+    if not r: return {"ok": True}
+    uid = r[0]["id"]
+    code = "%06d" % secrets.randbelow(1000000)
+    run("delete from reset_codes where user_id=?", (uid,))
+    run("insert into reset_codes(user_id,code_hash,expires) values(?,?,?)", (uid, tok_hash(code), time.time() + 900))
+    try:
+        send_reset_mail(email, code)
+    except Exception:
+        raise ValueError("تعذر إرسال البريد الآن، حاول لاحقاً")
+    return {"ok": True}
+
+def code_reset(d):
+    email = (d.get("email") or "").strip().lower()
+    code = (d.get("code") or "").strip()
+    new = d.get("password") or ""
+    check_pw(new)
+    r = rows("select id from users where email=?", (email,))
+    if not r: raise ValueError("الرمز غير صحيح أو منتهي")
+    uid = r[0]["id"]
+    c = rows("select * from reset_codes where user_id=? and used=0 and expires>?", (uid, time.time()))
+    if not c or c[0]["attempts"] >= 5: raise ValueError("الرمز غير صحيح أو منتهي")
+    if not hmac.compare_digest(c[0]["code_hash"], tok_hash(code)):
+        run("update reset_codes set attempts=attempts+1 where id=?", (c[0]["id"],))
+        raise ValueError("الرمز غير صحيح أو منتهي")
+    run("update reset_codes set used=1 where id=?", (c[0]["id"],))
+    salt = secrets.token_hex(16)
+    run("update users set salt=?, pw_hash=? where id=?", (salt, hash_pw(new, salt), uid))
+    run("delete from sessions where user_id=?", (uid,))
+    return uid
