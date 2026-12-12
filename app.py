@@ -1,4 +1,5 @@
-import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.requestfrom http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import config, db
 
