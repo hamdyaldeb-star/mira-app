@@ -42,6 +42,8 @@ MIGRATIONS = [
     "CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires REAL NOT NULL)",
     "CREATE TABLE IF NOT EXISTS household_needs(household_id INTEGER NOT NULL, product_id INTEGER NOT NULL, qty REAL NOT NULL, selected INTEGER NOT NULL DEFAULT 1, on_hand REAL NOT NULL DEFAULT 0, PRIMARY KEY(household_id, product_id))",
     "CREATE TABLE IF NOT EXISTS household_budgets(household_id INTEGER NOT NULL, month TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY(household_id, month))",
+    "CREATE TABLE IF NOT EXISTS reset_codes(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, expires REAL NOT NULL, used INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE INDEX IF NOT EXISTS idx_reset_user ON reset_codes(user_id)",
     "ALTER TABLE purchases ADD COLUMN household_id INTEGER",
     "CREATE INDEX IF NOT EXISTS idx_pur_h ON purchases(household_id, month)",
     "ALTER TABLE users ADD COLUMN recovery_salt TEXT",
