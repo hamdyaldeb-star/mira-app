@@ -44,7 +44,7 @@ def conn():
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("PRAGMA foreign_keys=ON")
     return Wrap(c)
-
+SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS districts(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS distances(district_id INTEGER, store_id INTEGER, km REAL NOT NULL CHECK(km>=0),
@@ -147,8 +147,6 @@ ALTS = {("سكر","الأسرة","2 كجم"):None,("حليب كامل الدسم
         ("عصير معلب","الصافي","1 لتر"):("عصير طبيعي بدون سكر","الصافي","1 لتر"),
         ("سمن نباتي","الوليمة","1 كجم"):("زيت زيتون","عافية","500 مل")}
 
-def ensure_catalog(c):
-    names = {full(i) for i in CATALOG}
 def ensure_catalog(c):
     names = {full(i) for i in CATALOG}
     legacy = [r["id"] for r in c.execute("select id,name from products where category is null") if r["name"] not in names]
