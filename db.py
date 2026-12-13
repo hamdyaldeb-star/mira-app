@@ -1,15 +1,50 @@
-import sqlite3, os, random, config
-BASE = os.path.dirname(os.path.abspath(__file__))
-PATH = config.DB_PATH if os.path.isabs(config.DB_PATH) else os.path.join(BASE, config.DB_PATH)
+import sqlite3, os, re, random, config
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+URL = os.environ.get("DATABASE_URL", "").strip()
+PG = URL.startswith(("postgres://", "postgresql://"))
+
+def norm_text(s):
+    s = re.sub(r'[\u064B-\u0652\u0640]', '', str(s or ''))
+    return re.sub('[إأآ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه').strip().lower()
+
+class Wrap:
+    def __init__(self, c): self.c, self.lastrowid = c, None
+    def execute(self, q, p=()):
+        if PG:
+            q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
+            if q.lstrip().lower().startswith("insert") and "returning" not in q.lower():
+                q = q.rstrip(" ;") + (" ON CONFLICT DO NOTHING" if "on conflict" not in q.lower() else "") + " RETURNING id"
+            cur = self.c.cursor(cursor_factory=RealDictCursor)
+            try:
+                cur.execute(q, p)
+                if cur.description and "returning id" in q.lower():
+                    r = cur.fetchone()
+                    self.lastrowid = r["id"] if r else None
+            except psycopg2.Error:
+                self.c.rollback()
+                cur = self.c.cursor(cursor_factory=RealDictCursor)
+                cur.execute(q.replace(" RETURNING id", ""), p)
+            return cur
+        cur = self.c.execute(q, p)
+        self.lastrowid = cur.lastrowid
+        return cur
+    def commit(self): self.c.commit()
+    def rollback(self): self.c.rollback()
+    def close(self): self.c.close()
 
 def conn():
-    c = sqlite3.connect(PATH, timeout=15)
+    if PG:
+        return Wrap(psycopg2.connect(URL.replace("postgres://", "postgresql://", 1)))
+    base = os.path.dirname(os.path.abspath(__file__))
+    path = config.DB_PATH if os.path.isabs(config.DB_PATH) else os.path.join(base, config.DB_PATH)
+    c = sqlite3.connect(path, timeout=15)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("PRAGMA foreign_keys=ON")
-    return c
+    return Wrap(c)
 
-SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS districts(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS distances(district_id INTEGER, store_id INTEGER, km REAL NOT NULL CHECK(km>=0),
@@ -136,20 +171,34 @@ def ensure_catalog(c):
         if v: c.execute("update products set alt_id=(select id from products where name=?) where name=?", (full((v[0], v[1], v[2])), full((k[0], k[1], k[2]))))
     c.commit()
 
-def migrate(c):
-    v = c.execute("PRAGMA user_version").fetchone()[0]
-    for i, sql in enumerate(MIGRATIONS[v:], v + 1):
-        c.execute(sql); c.execute(f"PRAGMA user_version={i}")
-    c.commit()
-
 def init():
-    os.makedirs(os.path.dirname(PATH), exist_ok=True)
-    c = conn(); c.executescript(SCHEMA); migrate(c)
-    if c.execute("select count(*) from stores").fetchone()[0] == 0:
+    c = conn()
+    ddl = SCHEMA.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY") if PG else SCHEMA
+    for stmt in ddl.strip().split(";"):
+        if stmt.strip(): c.execute(stmt)
+    extra_cols = [
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS name_norm TEXT",
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT UNIQUE",
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT",
+        "CREATE INDEX IF NOT EXISTS idx_prod_norm ON products(name_norm)"
+    ]
+    for sql in (MIGRATIONS + extra_cols):
+        try:
+            s = sql.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY") if PG else sql
+            if PG and "ADD COLUMN " in s and "IF NOT EXISTS" not in s:
+                s = s.replace("ADD COLUMN ", "ADD COLUMN IF NOT EXISTS ")
+            c.execute(s); c.commit()
+        except Exception:
+            c.rollback()
+    if c.execute("select count(*) as cnt from stores").fetchone()["cnt"] == 0:
         for s in STORES: c.execute("insert into stores(name) values(?)", (s,))
         for d, kms in DISTRICTS.items():
-            did = c.execute("insert into districts(name) values(?)", (d,)).lastrowid
+            c.execute("insert into districts(name) values(?)", (d,))
+            did = c.lastrowid
             for i, k in enumerate(kms): c.execute("insert into distances values(?,?,?)", (did, i + 1, k))
         c.commit()
     ensure_catalog(c)
+    for r in c.execute("select id, name from products").fetchall():
+        c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
+    c.commit()
     c.close()
