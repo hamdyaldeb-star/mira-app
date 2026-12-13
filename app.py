@@ -262,11 +262,14 @@ def save_needs(hid, changes):
     return len(changes)
 def search_items(q_str):
     term = f"%{db.norm_text(q_str)}%"
-    sql = """SELECT p.id, p.name, p.unit, p.category, p.image_url,
-             MIN(pr.price) AS best_price
-             FROM products p LEFT JOIN prices pr ON pr.product_id=p.id
-             WHERE p.name_norm LIKE ? OR p.barcode=?
-             GROUP BY p.id LIMIT 20"""
+    prods = rows("SELECT id, name, unit, category FROM products WHERE name_norm LIKE ? OR barcode=? LIMIT 15",
+                 (term, q_str.strip()))
+    for p in prods:
+        p["offers"] = rows("""SELECT s.name AS store, pr.price, pr.offer
+                              FROM prices pr JOIN stores s ON s.id=pr.store_id
+                              WHERE pr.product_id=? ORDER BY pr.price ASC""", (p["id"],))
+    return prods
+
     return rows(sql, (term, q_str.strip()))
 
 def do_checkout(hid, who, items):
@@ -448,6 +451,13 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/meta":
                 return self.send(200, {"app": config.APP_NAME, "stores": rows("select * from stores"), "districts": rows("select * from districts"),
                                         "budget_cats": db.BUDGET_CATS, "products": rows("select id,name from products order by category, brand, id")})
+            if p == "/api/search":
+                term = (q.get("q", [""])[0]).strip()
+                return self.send(200, search_items(term) if term else [])
+
+
+
+
             if p == "/api/auth/me":
                 us = user_from_token(self.token())
                 return self.send(200, me(us)) if us else self.send(401, {"error": "غير مسجّل"})
