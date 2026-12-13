@@ -325,5 +325,34 @@ async function rotateCode(){
   try{ const r = await post('/api/family/rotate-code', {}); $('mCode').textContent = r.code; toast('تم تحديث الرمز ✓'); }
   catch(e){ alert(e.message); }
 }
+(function(){
+  const d = document.createElement('div');
+  d.className = 'card';
+  d.style.margin = '10px auto';
+  d.innerHTML = '<input id="qBox" placeholder="🔍 ابحث عن صنف لمقارنة أسعاره وعروضه في كل المتاجر..." oninput="liveSearch(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ccc"><div id="qRes" style="margin-top:8px"></div>';
+  const appEl = document.getElementById('app');
+  if(appEl) appEl.insertBefore(d, appEl.children[1]);
+})();
+
+let _qT = null;
+function liveSearch(v){
+  clearTimeout(_qT);
+  const box = $('qRes');
+  if(!v || !v.trim()){ box.innerHTML = ''; return; }
+  _qT = setTimeout(async () => {
+    try{
+      const res = await api('/api/search?q=' + encodeURIComponent(v.trim()));
+      if(!Array.isArray(res) || !res.length){ box.innerHTML = '<p class="small">لا توجد نتائج مطابقة.</p>'; return; }
+      box.innerHTML = res.map(p => `<div style="border-top:1px solid #eee;padding:8px 0">
+        <b>${esc(p.name)}</b> <span class="small">(${esc(p.category || '')})</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+          ${(p.offers || []).map((o, idx) => `<span style="padding:4px 8px;border-radius:6px;font-size:13px;background:${idx===0?'#e6f4ea':'#f5f5f5'};border:1px solid ${idx===0?'#137333':'#ddd'}">
+            ${esc(o.store)}: <b>${o.price} ر.س</b> ${o.offer ? '🔥 عرض' : ''}
+          </span>`).join('')}
+        </div>
+      </div>`).join('');
+    }catch(e){ box.innerHTML = ''; }
+  }, 250);
+}
  boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>
