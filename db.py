@@ -10,24 +10,26 @@ def norm_text(s):
     return re.sub('[إأآ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه').strip().lower()
 
 class Wrap:
-    def __init__(self, c): self.c, self.lastrowid = c, None
-    def execute(self, q, p=()):
+       def execute(self, q, p=()):
         if PG:
             q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
-            if q.lstrip().lower().startswith("insert") and "returning" not in q.lower():
-                q = q.rstrip(" ;") + (" ON CONFLICT DO NOTHING" if "on conflict" not in q.lower() else "") + " RETURNING id"
+            ql = q.lstrip().lower()
+            is_ins = ql.startswith("insert")
+            needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products"))
+            if is_ins and "on conflict" not in ql and not needs_id:
+                q = q.rstrip(" ;") + " ON CONFLICT DO NOTHING"
+            if needs_id and "returning" not in ql:
+                q = q.rstrip(" ;") + " RETURNING id"
             cur = self.c.cursor(cursor_factory=RealDictCursor)
-            try:
-                cur.execute(q, p)
-                if cur.description and "returning id" in q.lower():
-                    r = cur.fetchone()
-                    self.lastrowid = r["id"] if r else None
-            except psycopg2.Error:
-                self.c.rollback()
-                cur = self.c.cursor(cursor_factory=RealDictCursor)
-                cur.execute(q.replace(" RETURNING id", ""), p)
+            cur.execute(q, p)
+            if needs_id:
+                r = cur.fetchone()
+                self.lastrowid = r["id"] if r else None
             return cur
         cur = self.c.execute(q, p)
+        self.lastrowid = cur.lastrowid
+        return cur
+
         self.lastrowid = cur.lastrowid
         return cur
     def commit(self): self.c.commit()
