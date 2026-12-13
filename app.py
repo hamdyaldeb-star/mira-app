@@ -246,6 +246,27 @@ def needs(hid, district_id):
                     "category": p["category"] or "أخرى", "kind": p["kind"], "qty": p["q"], "on_hand": p["oh"], "selected": p["sel"],
                     "health": p["health"], "best": lst[0] if lst else None, "nearest": near, "prices": lst})
     return out
+def unit_price_info(price, size_str):
+    s = str(size_str or "").strip()
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:×\s*(\d+(?:\.\d+)?))?\s*(كجم|جم|لتر|مل)", s)
+    if not m or not price: return None
+    q = float(m.group(1)) * (float(m.group(2)) if m.group(2) else 1.0)
+    u = m.group(3)
+    if u == "جم": q, u = q / 1000.0, "كجم"
+    elif u == "مل": q, u = q / 1000.0, "لتر"
+    if q <= 0: return None
+    return {"unit_price": round(float(price) / q, 2), "unit": u}
+
+def price_status(updated_str, source="seed", days_stale=14):
+    raw = str(updated_str or "")[:19]
+    try:
+        dt = datetime.datetime.fromisoformat(raw.replace(" ", "T"))
+        age = max(0, (datetime.datetime.utcnow() - dt).days)
+    except Exception:
+        age = 0
+    stale = age > days_stale
+    label = "يحتاج مراجعة" if source == "seed" and stale else ("قديم" if stale else "محدّث")
+    return {"age_days": age, "stale": stale, "label": label, "source": source or "seed"}
 
 def save_needs(hid, changes):
     if not isinstance(changes, list) or len(changes) > 600: raise ValueError("تغييرات غير صالحة")
