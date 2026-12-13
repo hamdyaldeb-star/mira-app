@@ -229,6 +229,10 @@ def init():
 
     for r in c.execute("select id, name from products").fetchall():
         c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
+    c.execute("CREATE TABLE IF NOT EXISTS price_history(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL, store_id INTEGER NOT NULL, price REAL NOT NULL, observed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, source TEXT DEFAULT 'seed', confidence REAL DEFAULT 1.0)".replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY"))
+    c.execute("CREATE INDEX IF NOT EXISTS idx_ph_pso ON price_history(product_id, store_id, observed_at)")
+    if c.execute("select count(*) as cnt from price_history").fetchone()["cnt"] == 0:
+        c.execute("insert into price_history(product_id, store_id, price, source) select product_id, store_id, price, source from prices")
     c.commit()
     c.close()
 
