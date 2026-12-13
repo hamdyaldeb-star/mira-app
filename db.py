@@ -10,7 +10,8 @@ def norm_text(s):
     return re.sub('[إأآ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه').strip().lower()
 
 class Wrap:
-       def execute(self, q, p=()):
+    def __init__(self, c): self.c, self.lastrowid = c, None
+    def execute(self, q, p=()):
         if PG:
             q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
             ql = q.lstrip().lower()
@@ -30,8 +31,6 @@ class Wrap:
         self.lastrowid = cur.lastrowid
         return cur
 
-        self.lastrowid = cur.lastrowid
-        return cur
     def commit(self): self.c.commit()
     def rollback(self): self.c.rollback()
     def close(self): self.c.close()
