@@ -346,8 +346,8 @@ function liveSearch(v){
       box.innerHTML = res.map(p => `<div style="border-top:1px solid #eee;padding:8px 0">
         <b>${esc(p.name)}</b> <span class="small">(${esc(p.category || '')})</span>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
-          ${(p.offers || []).map((o, idx) => `<span style="padding:4px 8px;border-radius:6px;font-size:13px;background:${idx===0?'#e6f4ea':'#f5f5f5'};border:1px solid ${idx===0?'#137333':'#ddd'}">
-            ${esc(o.store)}: <b>${o.price} ر.س</b> ${o.offer ? '🔥 عرض' : ''}
+                  ${(p.offers || []).map((o, idx) => `<span style="padding:4px 8px;border-radius:6px;font-size:13px;background:${idx===0?'#e6f4ea':'#f5f5f5'};border:1px solid ${idx===0?'#137333':'#ddd'}">
+            ${esc(o.store)}: <b>${o.price} ر.س</b> ${o.unit_info ? `<small>(${o.unit_info.unit_price} ر.س/${esc(o.unit_info.unit)})</small>` : ''} <small style="color:${o.status && o.status.stale?'#b00':'#137333'}">[${esc((o.status && o.status.label) || 'محدّث')}]</small> ${o.offer ? '🔥' : ''}
           </span>`).join('')}
         </div>
       </div>`).join('');
