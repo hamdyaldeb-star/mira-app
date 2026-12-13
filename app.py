@@ -502,7 +502,29 @@ def import_csv(text):
         "bad_lines": bad,
     }
 
-    return {"imported": ok, "held_for_review": len(held), "held": held[:50], "bad_lines": bad}
+def fetch_off_image(barcode="", name=""):
+    import urllib.request
+    headers = {"User-Agent": "MiraApp/1.0 (https://onrender.com)"}
+    urls = []
+    if barcode and barcode.strip():
+        urls.append(f"https://openfoodfacts.org{urllib.parse.quote(barcode.strip())}.json?fields=image_front_small_url,image_front_url")
+    if name and name.strip():
+        q = urllib.parse.quote(name.strip())
+        urls.append(f"https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=5&fields=image_front_small_url,image_front_url")
+    for u in urls:
+        try:
+            req = urllib.request.Request(u, headers=headers)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", "ignore"))
+                if "product" in data:
+                    img = data["product"].get("image_front_small_url") or data["product"].get("image_front_url")
+                    if img and img.startswith("https://"): return img
+                for p in data.get("products", []):
+                    img = p.get("image_front_small_url") or p.get("image_front_url")
+                    if img and img.startswith("https://"): return img
+        except Exception:
+            continue
+    return None
 
 
 class H(BaseHTTPRequestHandler):
@@ -596,6 +618,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, import_csv(raw))
             if "application/json" not in (self.headers.get("Content-Type") or ""): return self.send(415, {"error": "نوع الطلب غير مدعوم"})
             d = json.loads(raw or "{}")
+                if p == "/api/admin/img_suggest":
+                if not self.admin(): return
+                img = fetch_off_image(d.get("barcode", ""), d.get("name", ""))
+                return self.send(200, {"image_url": img or ""})
+            if p == "/api/admin/img_save":
+                if not self.admin(): return
+                pid = int(d["product_id"])
+                img = (d.get("image_url") or "").strip()
+                if img and not (img.startswith("https://") or (img.startswith("/static/img/") and ".." not in img)):
+                    return self.send(400, {"error": "رابط صورة غير صالح"})
+                run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
+                return self.send(200, {"ok": True})
+
             if p == "/api/auth/forgot":
                 if limited("fg" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
                 return self.send(200, forgot_send(d))
