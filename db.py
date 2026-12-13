@@ -212,7 +212,7 @@ def init():
             for i, k in enumerate(kms):
                 c.execute("insert into distances(district_id, store_id, km) values(?,?,?)", (did, i + 1, k))
         c.commit()
-       ensure_catalog(c)
+    ensure_catalog(c)
     if c.execute("select count(*) as cnt from prices").fetchone()["cnt"] == 0:
         sids = [r["id"] for r in c.execute("select id from stores order by id").fetchall()]
         for i in CATALOG:
@@ -231,3 +231,4 @@ def init():
         c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
     c.commit()
     c.close()
+
