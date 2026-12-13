@@ -260,6 +260,34 @@ def save_needs(hid, changes):
         c.commit()
     finally: c.close()
     return len(changes)
+def search_items(q_str):
+    term = f"%{db.norm_text(q_str)}%"
+    sql = """SELECT p.id, p.name, p.unit, p.category, p.image_url,
+             MIN(pr.price) AS best_price
+             FROM products p LEFT JOIN prices pr ON pr.product_id=p.id
+             WHERE p.name_norm LIKE ? OR p.barcode=?
+             GROUP BY p.id LIMIT 20"""
+    return rows(sql, (term, q_str.strip()))
+
+def do_checkout(hid, who, items):
+    c = db.conn()
+    total = 0.0
+    m = month_now()
+    try:
+        for it in items:
+            pid, qty, pr = int(it["product_id"]), float(it["qty"]), float(it["unit_price"])
+            if pid <= 0 or qty <= 0 or pr < 0: continue
+            line = round(qty * pr, 2)
+            total += line
+            c.execute("INSERT INTO purchases(household_id,month,who,store_id,amount,note) VALUES(?,?,?,?,?,?)",
+                      (hid, m, who, it.get("store_id"), line, "شراء من الخطة"))
+            c.execute("UPDATE household_needs SET on_hand = on_hand + ? WHERE household_id=? AND product_id=?",
+                      (qty, hid, pid))
+        c.commit()
+    finally:
+        c.close()
+    st = budget_status(hid, m)
+    return {"total": round(total, 2), "remaining": st.get("remaining", 0)}
 
 def budget_status(hid, month):
     b = rows("select amount from household_budgets where household_id=? and month=?", (hid, month))
@@ -394,9 +422,10 @@ class H(BaseHTTPRequestHandler):
         u = user_from_token(self.token())
         if not u: self.send(401, {"error": "سجّل الدخول أولاً"})
         return u
-    def admin(self):
-        ok = hmac.compare_digest(self.headers.get("X-Admin-Key") or "", config.ADMIN_KEY)
-        if not ok: self.send(403, {"error": "مفتاح المدير غير صحيح"})
+      def admin(self):
+        u = user_from_token(self.token())
+        ok = u and u.get("role") == "owner" and hmac.compare_digest(self.headers.get("X-Admin-Key") or "", config.ADMIN_KEY)
+        if not ok: self.send(403, {"error": "غير مصرح"})
         return ok
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
