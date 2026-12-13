@@ -26,6 +26,7 @@ class Wrap:
             if needs_id:
                 r = cur.fetchone()
                 self.lastrowid = r["id"] if r else None
+                cur.lastrowid = self.lastrowid
             return cur
         cur = self.c.execute(q, p)
         self.lastrowid = cur.lastrowid
