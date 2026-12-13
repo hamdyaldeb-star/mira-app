@@ -422,7 +422,7 @@ class H(BaseHTTPRequestHandler):
         u = user_from_token(self.token())
         if not u: self.send(401, {"error": "سجّل الدخول أولاً"})
         return u
-      def admin(self):
+    def admin(self):
         u = user_from_token(self.token())
         ok = u and u.get("role") == "owner" and hmac.compare_digest(self.headers.get("X-Admin-Key") or "", config.ADMIN_KEY)
         if not ok: self.send(403, {"error": "غير مصرح"})
