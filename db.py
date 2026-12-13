@@ -200,11 +200,37 @@ def init():
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
-    if c.execute("select count(*) as cnt from stores").fetchone()["cnt"] == 0:
-        for s in STORES: c.execute("insert into stores(name) values(?)", (s,))
+      if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
+        c.execute("delete from distances")
+        c.execute("delete from districts")
+        c.execute("delete from stores")
+        for idx, s in enumerate(STORES, 1):
+            c.execute("insert into stores(id, name) values(?,?)", (idx, s))
         for d, kms in DISTRICTS.items():
             c.execute("insert into districts(name) values(?)", (d,))
             did = c.lastrowid
+            for i, k in enumerate(kms):
+                c.execute("insert into distances(district_id, store_id, km) values(?,?,?)", (did, i + 1, k))
+        c.commit()
+    ensure_catalog(c)
+    if c.execute("select count(*) as cnt from prices").fetchone()["cnt"] == 0:
+        for i in CATALOG:
+            n = full(i)
+            row = c.execute("select id from products where name=?", (n,)).fetchone()
+            if not row: continue
+            pid = row["id"]
+            rnd = random.Random(n)
+            for sid in range(1, 6):
+                p = round(i[7] * rnd.uniform(0.92, 1.12), 2)
+                off = 1 if rnd.random() < 0.2 else 0
+                if off: p = round(p * 0.85, 2)
+                c.execute("insert or ignore into prices(product_id,store_id,price,offer) values(?,?,?,?)", (pid, sid, p, off))
+        c.commit()
+    for r in c.execute("select id, name from products").fetchall():
+        c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
+    c.commit()
+    c.close()
+
             for i, k in enumerate(kms): c.execute("insert into distances values(?,?,?)", (did, i + 1, k))
         c.commit()
     ensure_catalog(c)
