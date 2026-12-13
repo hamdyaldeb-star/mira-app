@@ -213,19 +213,21 @@ def init():
                 c.execute("insert into distances(district_id, store_id, km) values(?,?,?)", (did, i + 1, k))
         c.commit()
     ensure_catalog(c)
-    if c.execute("select count(*) as cnt from prices").fetchone()["cnt"] == 0:
+        if c.execute("select count(*) as cnt from prices").fetchone()["cnt"] == 0:
+        sids = [r["id"] for r in c.execute("select id from stores order by id").fetchall()]
         for i in CATALOG:
             n = full(i)
             row = c.execute("select id from products where name=?", (n,)).fetchone()
             if not row: continue
             pid = row["id"]
             rnd = random.Random(n)
-            for sid in range(1, 6):
+            for sid in sids:
                 p = round(i[7] * rnd.uniform(0.92, 1.12), 2)
                 off = 1 if rnd.random() < 0.2 else 0
                 if off: p = round(p * 0.85, 2)
                 c.execute("insert into prices(product_id,store_id,price,offer) values(?,?,?,?)", (pid, sid, p, off))
         c.commit()
+
     for r in c.execute("select id, name from products").fetchall():
         c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
     c.commit()
