@@ -619,17 +619,17 @@ class H(BaseHTTPRequestHandler):
             if "application/json" not in (self.headers.get("Content-Type") or ""): return self.send(415, {"error": "نوع الطلب غير مدعوم"})
             d = json.loads(raw or "{}")
             if p == "/api/admin/img_suggest":
-            if not self.admin(): return
-            img = fetch_off_image(d.get("barcode", ""), d.get("name", ""))
-            return self.send(200, {"image_url": img or ""})
-        if p == "/api/admin/img_save":
-            if not self.admin(): return
-            pid = int(d["product_id"])
-            img = (d.get("image_url") or "").strip()
-            if img and not (img.startswith("https://") or (img.startswith("/static/img/") and ".." not in img)):
-                return self.send(400, {"error": "رابط صورة غير صالح"})
-            run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
-            return self.send(200, {"ok": True})
+                if not self.admin(): return
+                img = fetch_off_image(d.get("barcode", ""), d.get("name", ""))
+                return self.send(200, {"image_url": img or ""})
+            if p == "/api/admin/img_save":
+                if not self.admin(): return
+                pid = int(d["product_id"])
+                img = (d.get("image_url") or "").strip()
+                if img and not (img.startswith("https://") or (img.startswith("/static/img/") and ".." not in img)):
+                    return self.send(400, {"error": "رابط صورة غير صالح"})
+                run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
+                return self.send(200, {"ok": True})
 
             if p == "/api/auth/forgot":
                 if limited("fg" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
