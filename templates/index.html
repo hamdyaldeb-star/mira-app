@@ -445,6 +445,63 @@ window.liveSearch = function (v) {
     }
   }, 250);
 };
+ (function(){
+  const adm = document.getElementById('admin');
+  if(!adm) return;
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = `
+    <h4>🖼️ إدارة صور المنتجات</h4>
+    <select id="imgProdSel" style="width:100%;padding:8px;margin-bottom:8px" onchange="onImgProdChange()"></select>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <input id="imgUrlInp" placeholder="رابط الصورة (https://... أو /static/img/...)" style="flex:1;padding:8px" oninput="previewAdminImg()">
+      <button type="button" class="btn ghost" onclick="suggestAdminImg()">🔍 جلب مقترح</button>
+    </div>
+    <div id="imgPrevBox" style="text-align:center;margin:8px 0"></div>
+    <button type="button" class="btn" style="width:100%" onclick="saveAdminImg()">💾 حفظ الصورة</button>
+  `;
+  adm.insertBefore(c, adm.children[1]);
+
+  window.refreshImgAdminList = function(){
+    const sel = document.getElementById('imgProdSel');
+    if(!sel || !Array.isArray(N)) return;
+    sel.innerHTML = N.map(p => `<option value="${p.id}" data-img="${esc(p.image_url||'')}" data-bc="${esc(p.barcode||'')}">${esc(p.name)} ${p.image_url ? '✅' : ''}</option>`).join('');
+    onImgProdChange();
+  };
+  window.onImgProdChange = function(){
+    const sel = document.getElementById('imgProdSel');
+    const opt = sel && sel.options[sel.selectedIndex];
+    if(!opt) return;
+    document.getElementById('imgUrlInp').value = opt.getAttribute('data-img') || '';
+    previewAdminImg();
+  };
+  window.previewAdminImg = function(){
+    const u = document.getElementById('imgUrlInp').value.trim();
+    document.getElementById('imgPrevBox').innerHTML = u ? `<img src="${esc(u)}" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid #ddd" onerror="this.alt='رابط غير صالح'">` : '<span class="small">لا توجد صورة حالياً</span>';
+  };
+  window.suggestAdminImg = async function(){
+    const sel = document.getElementById('imgProdSel');
+    const opt = sel && sel.options[sel.selectedIndex];
+    if(!opt) return;
+    toast('جاري البحث عن صورة...');
+    const res = await post('/api/admin/img_suggest', {name: opt.textContent.replace('✅','').trim(), barcode: opt.getAttribute('data-bc')});
+    if(res.image_url){
+      document.getElementById('imgUrlInp').value = res.image_url;
+      previewAdminImg();
+      toast('تم العثور على صورة مقترحة ✅');
+    } else toast('لم يتم العثور على صورة مطابقة');
+  };
+  window.saveAdminImg = async function(){
+    const sel = document.getElementById('imgProdSel');
+    const pid = sel && sel.value;
+    const u = document.getElementById('imgUrlInp').value.trim();
+    await post('/api/admin/img_save', {product_id: pid, image_url: u});
+    toast('تم حفظ الصورة بنجاح ✅');
+    await boot();
+    refreshImgAdminList();
+  };
+  setTimeout(refreshImgAdminList, 1200);
+})();
  boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>
 
