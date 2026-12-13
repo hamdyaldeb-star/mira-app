@@ -354,5 +354,141 @@ function liveSearch(v){
     }catch(e){ box.innerHTML = ''; }
   }, 250);
 }
+ const CAT_ICON = {
+  "الألبان والأجبان": "🥛",
+  "الألبان والمخبوزات": "🥛",
+  "التموين والأرز": "🍚",
+  "الزيوت والسمن": "🫒",
+  "المخبوزات": "🍞",
+  "الطازج واللحوم": "🍗",
+  "المنظفات": "🧴",
+  "المنظفات والعناية": "🧴",
+  "المشروبات": "🧃",
+  "المشروبات والقهوة": "☕",
+  "الفواكه والخضار": "🍎",
+  "البهارات والتوابل": "🌶️",
+  "القهوة والمشروبات الساخنة": "☕",
+  "مستلزمات الأطفال": "🍼",
+  "معلبات وجاهزة": "🥫",
+  "وجبات خفيفة": "🍫"
+};
+
+function safeEsc(v) {
+  if (typeof esc === "function") return esc(v);
+  return String(v ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function prodThumb(name, cat, imgUrl, size = 48) {
+  const icon = CAT_ICON[cat] || "🛒";
+  const box = `width:${size}px;height:${size}px;border-radius:10px;background:#f4f7f5;display:inline-flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.55)}px;flex-shrink:0;overflow:hidden;border:1px solid #e0e6e2`;
+  if (imgUrl) {
+    return `<span class="thumb" style="${box}"><img src="${safeEsc(imgUrl)}" alt="${safeEsc(name || "")}" loading="lazy" decoding="async" width="${size}" height="${size}" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none';this.parentElement.textContent='${icon}'"></span>`;
+  }
+  return `<span class="thumb" style="${box}" aria-hidden="true">${icon}</span>`;
+}
+
+let VIEW_MODE = "list";
+try {
+  VIEW_MODE = localStorage.getItem("mira_view") || "list";
+} catch (e) {}
+
+function setViewMode(mode) {
+  VIEW_MODE = mode === "album" ? "album" : "list";
+  try {
+    localStorage.setItem("mira_view", VIEW_MODE);
+  } catch (e) {}
+  document.body.classList.toggle("album-mode", VIEW_MODE === "album");
+  const listBtn = document.getElementById("btnList");
+  const albumBtn = document.getElementById("btnAlbum");
+  if (listBtn) {
+    listBtn.classList.toggle("on", VIEW_MODE === "list");
+    listBtn.setAttribute("aria-pressed", VIEW_MODE === "list");
+  }
+  if (albumBtn) {
+    albumBtn.classList.toggle("on", VIEW_MODE === "album");
+    albumBtn.setAttribute("aria-pressed", VIEW_MODE === "album");
+  }
+}
+
+function buildViewToggle() {
+  if (document.getElementById("viewToggleBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "viewToggleBar";
+  bar.className = "seg";
+  bar.style.cssText = "max-width:240px;margin:8px auto;display:flex;gap:6px";
+  bar.innerHTML = `
+    <button type="button" id="btnList" class="${VIEW_MODE === "list" ? "on" : ""}" aria-pressed="${VIEW_MODE === "list"}" onclick="setViewMode('list')">☰ قائمة</button>
+    <button type="button" id="btnAlbum" class="${VIEW_MODE === "album" ? "on" : ""}" aria-pressed="${VIEW_MODE === "album"}" onclick="setViewMode('album')">⊞ ألبوم صور</button>
+  `;
+  const anchor = document.getElementById("qRes") || document.getElementById("needsBox");
+  if (anchor && anchor.parentElement) {
+    anchor.parentElement.after(bar);
+  } else {
+    document.body.prepend(bar);
+  }
+}
+
+function categoryFromRow(row) {
+  const holder = row.closest("[data-category], details");
+  if (holder) {
+    if (holder.getAttribute("data-category")) return holder.getAttribute("data-category");
+    const sum = holder.querySelector("summary, h2, h3, .cat-title");
+    if (sum) return sum.textContent.replace(/\(\d+\)/g, "").replace(/[✓✔]/g, "").trim();
+  }
+  return "";
+}
+
+function decorateRow(row) {
+  if (!row || row.querySelector(":scope > .thumb") || row.classList.contains("no-thumb")) return;
+  const img = row.querySelector("img[data-product-img], img.product-img");
+  const imgUrl = img ? (img.getAttribute("data-product-img") || img.getAttribute("src")) : "";
+  const nameEl = row.querySelector(".p-name, .product-name, b, strong");
+  const name = nameEl ? nameEl.textContent.trim() : "";
+  const cat = row.getAttribute("data-cat") || categoryFromRow(row);
+
+  const thumb = document.createElement("span");
+  thumb.innerHTML = prodThumb(name, cat, imgUrl, 48);
+  row.insertBefore(thumb.firstElementChild, row.firstChild);
+  row.classList.add("has-thumb");
+}
+
+function decorateAllRows(root = document) {
+  root.querySelectorAll("#needsBox .row, #qRes .row, .product-row").forEach(decorateRow);
+}
+
+(function initImageView() {
+  const style = document.createElement("style");
+  style.textContent = `
+    .has-thumb{display:flex;align-items:center;gap:10px}
+    .has-thumb .thumb{flex:0 0 48px}
+    body.album-mode #needsBox details > div{display:flex;flex-wrap:wrap;gap:8px;padding:6px}
+    body.album-mode #needsBox .row{
+      display:flex;flex-direction:column;align-items:center;text-align:center;
+      width:calc(50% - 8px);margin:0;padding:12px 8px;
+      border:1px solid #e5e7eb;border-radius:12px;background:#fff
+    }
+    body.album-mode #needsBox .row .thumb{width:76px!important;height:76px!important;font-size:40px!important;margin:0 auto 6px}
+    body.album-mode #needsBox .row .thumb img{width:76px!important;height:76px!important}
+  `;
+  document.head.appendChild(style);
+
+  buildViewToggle();
+  setViewMode(VIEW_MODE);
+  decorateAllRows();
+
+  const target = document.getElementById("needsBox") || document.body;
+  const observer = new MutationObserver(mutations => {
+    for (const m of mutations) {
+      m.addedNodes.forEach(node => {
+        if (node.nodeType !== 1) return;
+        if (node.matches?.(".row, .product-row")) decorateRow(node);
+        node.querySelectorAll?.(".row, .product-row").forEach(decorateRow);
+      });
+    }
+  });
+  observer.observe(target, { childList: true, subtree: true });
+})();
  boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>
