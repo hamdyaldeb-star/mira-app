@@ -60,6 +60,7 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
   <input id="aRec" placeholder="رمز الاستعادة (XXXX-XXXX-XXXX-XXXX)" style="display:none;text-transform:uppercase" dir="ltr">
   <p id="aErr" class="err" role="alert"></p><p id="aOk" class="msg"></p>
   <button class="btn" id="aBtn" style="width:100%">دخول</button>
+  <button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="authMode('login');$('aEmail').value='demo@misbartuwaiq.sa';$('aPass').value='DemoMira2026!';$('aForm').dispatchEvent(new Event('submit'))">🚀 تجربة سريعة (حساب زائر)</button>
   <p class="small"><a href="#" id="aForgot" onclick="authMode(mode=='login'?'forgot':'login');return false">نسيت كلمة المرور؟</a></p>
   <p class="small" id="aAltReset" style="display:none"><a href="#" onclick="authMode(mode=='reset'?'forgot':'reset');return false">استخدام رمز الاستعادة الاحتياطي (16 حرفاً)</a></p>
  </form>
