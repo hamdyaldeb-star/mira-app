@@ -283,7 +283,7 @@ def save_needs(hid, changes):
     return len(changes)
 def search_items(q_str):
     term = f"%{db.norm_text(q_str)}%"
-       prods = rows("SELECT id, name, unit, category, image_url FROM products WHERE name_norm LIKE ? OR barcode=? LIMIT 15",
+    prods = rows("SELECT id, name, unit, category, image_url FROM products WHERE name_norm LIKE ? OR barcode=? LIMIT 15",
 
                  (term, q_str.strip()))
     for p in prods:
