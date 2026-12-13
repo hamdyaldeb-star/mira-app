@@ -548,6 +548,14 @@ class H(BaseHTTPRequestHandler):
                 pm = copy_prev_budget(h, d.get("month") or month_now())
                 return self.send(200, {"ok": True, "copied_from": pm})
             if p == "/api/purchase":
+                            if p == "/api/checkout":
+                return self.send(200, do_checkout(h, us["name"], d.get("items") or []))
+
+            if p == "/api/family/rotate-code":
+                if us.get("role") != "owner": return self.send(403, {"error": "للمالك فقط"})
+                nc = secrets.token_hex(3).upper()
+                run("UPDATE households SET invite_code=? WHERE id=?", (nc, h))
+                return self.send(200, {"code": nc})
                 amt = float(d["amount"]); assert 0 <= amt < 10_000_000
                 cat = d.get("category") if d.get("category") in db.BUDGET_CATS else "أخرى"
                 run("insert into purchases(household_id,month,who,store_id,category,amount,note) values(?,?,?,?,?,?,?)", (h, d.get("month") or month_now(), (d.get("who") or us["name"])[:40], d.get("store_id"), cat, amt, (d.get("note") or "")[:200]))
