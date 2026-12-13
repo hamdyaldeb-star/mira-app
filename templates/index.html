@@ -116,7 +116,7 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
 
 <section class="sec" id="acct">
  <div class="card"><h3 id="mName"></h3><p class="small" id="mMail"></p>
-  <p>رمز الأسرة: <b id="mCode"></b> <button class="btn ghost" onclick="copyCode()">نسخ</button></p>
+      <p>رمز الأسرة: <b id="mCode"></b> <button class="btn ghost" onclick="copyCode()">نسخ</button> <button id="rotBtn" class="btn ghost" onclick="rotateCode()" style="display:none">🔄 رمز جديد</button></p>
   <div id="mMem"></div><button class="btn red" onclick="logout()">خروج</button>
  </div>
  <div class="card"><h3>💾 النسخ الاحتياطي</h3>
@@ -126,7 +126,7 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
  <div class="card">
   <button class="btn ghost" onclick="newRecovery()">🔐 رمز استعادة جديد</button>
   <button class="btn ghost" onclick="show('comm')">🤝 ساهم بسعر</button>
-  <button class="btn ghost" onclick="show('admin')">⚙️ الإدارة</button>
+  <button id="admBtn" class="btn ghost" onclick="show('admin')" style="display:none">⚙ الإدارة</button>
  </div>
 </section>
 <section class="sec" id="admin">
@@ -181,6 +181,9 @@ async function boot(){
  try{ME=await api('/api/auth/me')}catch(e){return showAuth()}
  META=META||await api('/api/meta');$('auth').style.display='none';$('app').style.display='block';
  $('hUser').textContent='👤 '+ME.name;$('mName').textContent=ME.name;$('mMail').textContent=ME.email;$('mCode').textContent=ME.household.invite_code;
+  const isOwner = ME.role === 'owner';
+  if ($('rotBtn')) $('rotBtn').style.display = isOwner ? 'inline-block' : 'none';
+  if ($('admBtn')) $('admBtn').style.display = isOwner ? 'inline-block' : 'none';
  $('mMem').innerHTML='<b>الأسرة:</b> '+ME.members.map(esc).join('، ');
  $('pWho').innerHTML=ME.members.map(m=>`<option>${esc(m)}</option>`).join('');$('pWho').value=ME.name;
  ['dist','nd'].forEach(i=>$(i).innerHTML=opts(META.districts));
@@ -230,8 +233,8 @@ async function loadPlan(){
  const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
  $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
  if(!r.count){$('planOut').innerHTML='<div class="card">لا أصناف محددة.</div>';return}
- const bs=r.best_single,d=r.dual;
- $('planOut').innerHTML=`<div class="card best"><h3>${d&&d.recommend_dual?'✅ الأوفر: متجرين':'✅ الأوفر: متجر واحد'}</h3><p>${esc(d?d.verdict:bs.store)}</p><p class="small">💡 التكلفة الإجمالية شاملة الوقود: متجر واحد <b>${esc(bs.store)}</b> (${bs.grand} ر.س)${d?` · متجرين: <b>${d.grand} ر.س</b>`:''}</p></div>`;
+   PLAN_DATA = r;
+  renderPlan();
 }
 
 async function loadBudget(){
@@ -259,5 +262,68 @@ async function loadAdmin(){try{const s=await api('/api/admin/submissions',{heade
 async function rev(id,a){await api('/api/admin/review',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({id,approve:a})});loadAdmin()}
 async function dl(){const r=await fetch('/api/admin/prices.csv',{headers:H()});if(r.ok){const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='prices.csv';a.click()}}
 async function imp(){const f=$('f').files[0];if(f){const r=await api('/api/admin/import',{method:'POST',headers:H(),body:await f.text()});$('aMsg').textContent='تم استيراد '+r.imported}}
-boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+let PLAN_DATA = null, PLAN_MODE = 'best';
+
+function renderPlan(mode){
+  if(mode) PLAN_MODE = mode;
+  const r = PLAN_DATA;
+  if(!r || !r.count){ $('planOut').innerHTML = '<div class="card">لا أصناف محددة.</div>'; return; }
+  const bs = r.best_single, d = r.dual;
+  const tabs = `<div class="seg" style="margin-bottom:10px">
+    <button class="${PLAN_MODE=='best'?'on':''}" onclick="renderPlan('best')">✨ الأوفر</button>
+    <button class="${PLAN_MODE=='dual'?'on':''}" onclick="renderPlan('dual')">🏪 متجران</button>
+    <button class="${PLAN_MODE=='single'?'on':''}" onclick="renderPlan('single')">🏬 متجر واحد</button>
+  </div>`;
+  let body = '';
+  if(PLAN_MODE === 'single' || (PLAN_MODE === 'best' && (!d || !d.recommend_dual))){
+    body = `<div class="card best"><h3>🏬 ${esc(bs.store)} (متجر واحد)</h3>
+      <p>الأصناف: <b>${bs.items_total} ر.س</b> + المشوار (${bs.km} كم): <b>${bs.trip} ر.س</b></p>
+      <p class="net">الإجمالي: ${bs.grand} ر.س</p>
+      <button class="btn" style="width:100%" onclick="finishSingle(${bs.store_id})">✅ تم الشراء من ${esc(bs.store)}</button>
+    </div>`;
+  } else if(d){
+    body = `<div class="card best"><h3>🏪 خطة المتجرين</h3><p class="small">${esc(d.verdict)}</p>
+      <p class="net">الإجمالي شامل المشوارين: ${d.grand} ر.س</p>` +
+      d.groups.map((g, idx) => `<div style="border-top:1px solid #eee;padding-top:8px;margin-top:8px">
+        <b>${esc(g.store)}</b> (${g.sum} ر.س + مشوار ${g.trip} ر.س)
+        <ul style="margin:4px 0;padding-right:18px">${g.items.map(it => `<li>${esc(it.name)} × ${it.qty} = ${it.line} ر.س</li>`).join('')}</ul>
+        <button class="btn ghost" style="width:100%" onclick="finishDual(${idx})">✅ تم الشراء من ${esc(g.store)}</button>
+      </div>`).join('') + `</div>`;
+  }
+  $('planOut').innerHTML = tabs + body;
+}
+
+async function finishSingle(sid){
+  const items = N.filter(p => p.selected && net(p) > 0 && p.best).map(p => {
+    const pr = (p.prices || []).find(x => x.store_id === sid) || p.best;
+    return { product_id: p.id, store_id: sid, qty: net(p), unit_price: pr.price };
+  });
+  await sendCheckout(items);
+}
+
+async function finishDual(idx){
+  const g = PLAN_DATA.dual.groups[idx];
+  const st = META.stores.find(s => s.name === g.store);
+  const items = g.items.map(it => {
+    const p = N.find(x => x.name === it.name);
+    return p ? { product_id: p.id, store_id: st ? st.id : null, qty: it.qty, unit_price: it.price } : null;
+  }).filter(Boolean);
+  await sendCheckout(items);
+}
+
+async function sendCheckout(items){
+  if(!items.length) return;
+  try{
+    const r = await post('/api/checkout', { items });
+    toast(`تم تسجيل ${r.total} ر.س — المتبقي ${r.remaining} ر.س`);
+    await loadNeeds(); loadPlan();
+  }catch(e){ alert(e.message); }
+}
+
+async function rotateCode(){
+  if(!confirm('توليد رمز أسرة جديد وإلغاء الرمز القديم؟')) return;
+  try{ const r = await post('/api/family/rotate-code', {}); $('mCode').textContent = r.code; toast('تم تحديث الرمز ✓'); }
+  catch(e){ alert(e.message); }
+}
+ boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>
