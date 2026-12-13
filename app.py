@@ -239,7 +239,8 @@ def needs(hid, district_id):
     out = []
     for p in rows(MERGED + " order by p.category, p.brand, p.id", (hid,)):
         lst = sorted([{"store_id": r["store_id"], "store": stores[r["store_id"]], "price": r["price"], "offer": r["offer"],
-                       "km": km.get(r["store_id"]), "source": r["source"], "updated": (r["updated_at"] or "")[:10]} for r in pr.get(p["id"], [])], key=lambda x: (x["price"], x["km"] or 99))
+                         "km": km.get(r["store_id"]), "source": r["source"], "updated": (r["updated_at"] or "")[:10], "status": price_status(r["updated_at"], r["source"]), "unit_info": unit_price_info(r["price"], p["size"])} for r in pr.get(p["id"], [])], key=lambda x: (x["price"], x["km"] or 99))
+)], key=lambda x: (x["price"], x["km"] or 99))
         near = min(lst, key=lambda x: x["km"] if x["km"] is not None else 99) if lst else None
         item = p["name"].replace((p["brand"] or "") + " ", "", 1).replace(" " + (p["size"] or "\0"), "", 1)
         out.append({"id": p["id"], "name": p["name"], "item": item, "brand": p["brand"] or "أخرى", "size": p["size"],
