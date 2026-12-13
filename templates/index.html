@@ -445,9 +445,9 @@ window.liveSearch = function (v) {
     }
   }, 250);
 };
- (function(){
-  const adm = document.getElementById('admin');
-  if(!adm) return;
+(function(){
+  const adm = document.getElementById('admin') || document.querySelector('main');
+  if(!adm || (!document.getElementById('apw') && !document.querySelector('input[type="password"]'))) return;
   const c = document.createElement('div');
   c.className = 'card';
   c.innerHTML = `
@@ -462,10 +462,15 @@ window.liveSearch = function (v) {
   `;
   adm.insertBefore(c, adm.children[1]);
 
-  window.refreshImgAdminList = function(){
+  window.refreshImgAdminList = async function(){
     const sel = document.getElementById('imgProdSel');
-    if(!sel || !Array.isArray(N)) return;
-    sel.innerHTML = N.map(p => `<option value="${p.id}" data-img="${esc(p.image_url||'')}" data-bc="${esc(p.barcode||'')}">${esc(p.name)} ${p.image_url ? '✅' : ''}</option>`).join('');
+    if(!sel) return;
+    let list = (typeof N !== 'undefined' && Array.isArray(N) && N.length) ? N : [];
+    if(!list.length){
+      try { list = await api('/api/search?q=ا'); } catch(e){}
+    }
+    if(!list.length) return;
+    sel.innerHTML = list.map(p => `<option value="${p.id}" data-img="${esc(p.image_url||'')}" data-bc="${esc(p.barcode||'')}">${esc(p.name || p.item)} ${p.image_url ? '✅' : ''}</option>`).join('');
     onImgProdChange();
   };
   window.onImgProdChange = function(){
@@ -497,11 +502,12 @@ window.liveSearch = function (v) {
     const u = document.getElementById('imgUrlInp').value.trim();
     await post('/api/admin/img_save', {product_id: pid, image_url: u});
     toast('تم حفظ الصورة بنجاح ✅');
-    await boot();
+    if(typeof boot === 'function') await boot();
     refreshImgAdminList();
   };
-  setTimeout(refreshImgAdminList, 1200);
+  setTimeout(refreshImgAdminList, 800);
 })();
+
  boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 </script></body></html>
 
