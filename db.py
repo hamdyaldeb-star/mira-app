@@ -200,7 +200,7 @@ def init():
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
-      if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
+     if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
         c.execute("delete from distances")
         c.execute("delete from districts")
         c.execute("delete from stores")
