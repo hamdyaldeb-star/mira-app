@@ -211,14 +211,29 @@ function renderTree(){
  document.querySelectorAll('#nTree details').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}));
 }
 function rowHtml(p){const b=p.best;return `<tr id="r${p.id}" class="${p.selected?'':'off'}"><td class="c-chk"><input type="checkbox" ${p.selected?'checked':''} onchange="setSel(${p.id},this.checked)"></td><td class="c-name">${esc(p.item)} <span class="small">${esc(p.size||'')}</span></td><td data-l="المطلوب"><span class="qb"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></span></td><td data-l="المخزون"><span class="qb"><button onclick="bump(${p.id},'on_hand',-1)">−</button><input type="number" id="h${p.id}" value="${p.on_hand}" onchange="setF(${p.id},'on_hand',this.value)"><button onclick="bump(${p.id},'on_hand',1)">+</button></span></td><td class="net" id="n${p.id}" data-l="الصافي">${net(p)}</td><td class="c-price" data-l="السعر">${b?`<b>${b.price}</b> ر.س (${esc(b.store)})`:'-'}</td></tr>`}
+const find=id=>N.find(x=>x.id===id);
+function touch(p){const n=$('n'+p.id);if(n){n.textContent=net(p);$('r'+p.id).classList.toggle('off',!p.selected)}renderBar()}
+function setF(id,f,v){const p=find(id);p[f]=Math.max(0,parseFloat(v)||0);const e=$((f=='qty'?'q':'h')+id);if(e)e.value=p[f];touch(p)}
+function bump(id,f,d){setF(id,f,find(id)[f]+d)}
+function setSel(id,v){const p=find(id);p.selected=v?1:0;touch(p)}
 function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);renderTree();renderBar()}
 function openAll(o){document.querySelectorAll('#nTree details').forEach(d=>{d.open=o})}
 async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderBar();toast('تم الحفظ ✓')}
 function renderBar(){const dn=dirtyIds().length;$('nBar').classList.toggle('dirty',dn>0);$('nSum').innerHTML=dn?`✏️ <b>${dn}</b> تعديل غير محفوظ`:`الأصناف المحددة: <b>${N.filter(p=>p.selected&&net(p)>0).length}</b>`;$('nAct').innerHTML=dn?`<button class="btn ghost" style="padding:8px 12px;min-height:38px" onclick="loadNeeds()">إلغاء</button><button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="saveNeeds()">💾 حفظ</button>`:''}
+
+const TK='mira_trip';let TRIP=JSON.parse(localStorage.getItem(TK)||'{"fuel":0.9,"km":{}}');
 function saveTrip(){TRIP.fuel=parseFloat($('fuel').value)||0.9;localStorage.setItem(TK,JSON.stringify(TRIP))}
 function resetTrip(){TRIP={fuel:0.9,km:{}};localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
 function kmSet(id,v){if(v==='')delete TRIP.km[id];else TRIP.km[id]=parseFloat(v);localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
 async function loadPlan(){
+ $('fuel').value=TRIP.fuel;const km=Object.entries(TRIP.km).map(([k,v])=>k+':'+v).join(',');
+ const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
+ $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
+ if(!r.count){$('planOut').innerHTML='<div class="card">لا أصناف محددة.</div>';return}
+ const bs=r.best_single,d=r.dual;
+ $('planOut').innerHTML=`<div class="card best"><h3>${d&&d.recommend_dual?'✅ الأوفر: متجرين':'✅ الأوفر: متجر واحد'}</h3><p>${esc(d?d.verdict:bs.store)}</p><p class="small">💡 التكلفة الإجمالية شاملة الوقود: متجر واحد <b>${esc(bs.store)}</b> (${bs.grand} ر.س)${d?` · متجرين: <b>${d.grand} ر.س</b>`:''}</p></div>`;
+}
+
  $('fuel').value=TRIP.fuel;const km=Object.entries(TRIP.km).map(([k,v])=>k+':'+v).join(',');
  const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
  $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
