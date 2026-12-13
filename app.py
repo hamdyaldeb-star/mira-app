@@ -244,7 +244,7 @@ def needs(hid, district_id):
         item = p["name"].replace((p["brand"] or "") + " ", "", 1).replace(" " + (p["size"] or "\0"), "", 1)
         out.append({"id": p["id"], "name": p["name"], "item": item, "brand": p["brand"] or "أخرى", "size": p["size"],
                     "category": p["category"] or "أخرى", "kind": p["kind"], "qty": p["q"], "on_hand": p["oh"], "selected": p["sel"],
-                    "health": p["health"], "best": lst[0] if lst else None, "nearest": near, "prices": lst})
+                   "health": p["health"], "image_url": p["image_url"], "best": lst[0] if lst else None, "nearest": near, "prices": lst})
     return out
 def unit_price_info(price, size_str):
     s = str(size_str or "").strip()
@@ -283,7 +283,8 @@ def save_needs(hid, changes):
     return len(changes)
 def search_items(q_str):
     term = f"%{db.norm_text(q_str)}%"
-    prods = rows("SELECT id, name, unit, category FROM products WHERE name_norm LIKE ? OR barcode=? LIMIT 15",
+       prods = rows("SELECT id, name, unit, category, image_url FROM products WHERE name_norm LIKE ? OR barcode=? LIMIT 15",
+
                  (term, q_str.strip()))
     for p in prods:
         p["offers"] = rows("""SELECT s.name AS store, pr.price, pr.offer
