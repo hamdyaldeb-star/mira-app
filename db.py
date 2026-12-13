@@ -9,6 +9,11 @@ def norm_text(s):
     s = re.sub(r'[\u064B-\u0652\u0640]', '', str(s or ''))
     return re.sub('[إأآ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه').strip().lower()
 
+class CurWrap:
+    def __init__(self, cur, lid=None): self._cur, self.lastrowid = cur, lid
+    def __getattr__(self, k): return getattr(self._cur, k)
+    def __iter__(self): return iter(self._cur)
+
 class Wrap:
     def __init__(self, c): self.c, self.lastrowid = c, None
     def execute(self, q, p=()):
@@ -23,11 +28,16 @@ class Wrap:
                 q = q.rstrip(" ;") + " RETURNING id"
             cur = self.c.cursor(cursor_factory=RealDictCursor)
             cur.execute(q, p)
+            lid = None
             if needs_id:
                 r = cur.fetchone()
-                self.lastrowid = r["id"] if r else None
-                cur.lastrowid = self.lastrowid
-            return cur
+                lid = r["id"] if r else None
+            self.lastrowid = lid
+            return CurWrap(cur, lid)
+        cur = self.c.execute(q, p)
+        self.lastrowid = cur.lastrowid
+        return cur
+
         cur = self.c.execute(q, p)
         self.lastrowid = cur.lastrowid
         return cur
