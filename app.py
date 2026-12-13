@@ -393,33 +393,114 @@ def prices_csv():
         w.writerow([r["pn"], r["sn"], r["price"], r["offer"]])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
+ALLOWED_IMG_HOSTS = {"images.openfoodfacts.org"}
+
+def safe_update_image(c, pid, raw_url):
+    img = (raw_url or "").strip()
+    if not img:
+        return False
+    if img.startswith("/static/img/"):
+        valid = ".." not in img
+    elif img.startswith("https://"):
+        valid = (urlparse(img).hostname or "") in ALLOWED_IMG_HOSTS
+    else:
+        valid = False
+    if not valid:
+        return False
+    cur = c.execute(
+        "UPDATE products SET image_url=? WHERE id=? AND (image_url IS NULL OR image_url='')",
+        (img, pid),
+    )
+    return getattr(cur, "rowcount", 0) > 0
+
+
 def import_csv(text):
-    text = text.lstrip("\ufeff"); first = text.split("\n")[0]
+    text = text.lstrip("\ufeff")
+    first = text.split("\n")[0]
     delim = "\t" if "\t" in first else (";" if ";" in first and "," not in first else ",")
+
     rd = csv.DictReader(io.StringIO(text), delimiter=delim)
-    if not rd.fieldnames or not {"product", "store", "price"}.issubset({f.strip() for f in rd.fieldnames}):
-        raise ValueError("الأعمدة المطلوبة: product, store, price (و offer اختياري)")
-    pm = {r["name"]: r["id"] for r in rows("select id,name from products")}; sm = {r["name"]: r["id"] for r in rows("select id,name from stores")}
+    if not rd.fieldnames:
+        raise ValueError("الملف فارغ أو بدون رؤوس أعمدة")
+
+    rd.fieldnames = [f.strip() for f in rd.fieldnames]
+    if not {"product", "store", "price"}.issubset(set(rd.fieldnames)):
+        raise ValueError("الأعمدة المطلوبة: product, store, price")
+
+    pm = {db.norm_text(r["name"]): r["id"] for r in rows("select id,name from products")}
+    sm = {db.norm_text(r["name"]): r["id"] for r in rows("select id,name from stores")}
     cur = {(r["product_id"], r["store_id"]): r["price"] for r in rows("select product_id,store_id,price from prices")}
     pend = {(r["product_id"], r["store_id"], r["price"]) for r in rows("select product_id,store_id,price from submissions where status='pending'")}
-    ok, held, bad = 0, [], []; c = db.conn()
+
+    ok, held, bad, imgs = 0, [], [], 0
+    c = db.conn()
+
     try:
         for i, r in enumerate(rd, 2):
+            c.execute("SAVEPOINT row_import")
             try:
-                pid, sid = pm[r["product"].strip()], sm[r["store"].strip()]
+                product = (r.get("product") or "").strip()
+                store = (r.get("store") or "").strip()
+                pid, sid = pm[db.norm_text(product)], sm[db.norm_text(store)]
                 price = float(str(r["price"]).replace(",", ".").strip())
-                if not (0 < price < 5000): raise ValueError
+                if not (0 < price < 5000):
+                    raise ValueError("السعر خارج النطاق المسموح")
+
                 off = 1 if str(r.get("offer", "0")).strip() in ("1", "true", "نعم") else 0
                 old = cur.get((pid, sid))
+
                 if old and abs(price - old) / old > 0.5:
                     if (pid, sid, price) not in pend:
-                        c.execute("insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)", (pid, sid, price, "استيراد آلي")); pend.add((pid, sid, price))
-                    held.append({"line": i, "product": r["product"].strip(), "store": r["store"].strip(), "old": old, "new": price}); continue
-                c.execute("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,?,'csv')
-                  on conflict(product_id,store_id) do update set price=excluded.price, offer=excluded.offer, source='csv', updated_at=CURRENT_TIMESTAMP""", (pid, sid, price, off)); ok += 1
-            except Exception: bad.append(i)
+                        c.execute(
+                            "insert into submissions(product_id,store_id,price,nick) values(?,?,?,?)",
+                            (pid, sid, price, "استيراد آلي"),
+                        )
+                        pend.add((pid, sid, price))
+                    held.append({"line": i, "product": product, "store": store, "old": old, "new": price})
+                    c.execute("RELEASE SAVEPOINT row_import")
+                    continue
+
+                c.execute(
+                    """
+                    insert into prices(product_id,store_id,price,offer,source)
+                    values(?,?,?,?,'csv')
+                    on conflict(product_id,store_id) do update set
+                        price=excluded.price,
+                        offer=excluded.offer,
+                        source='csv',
+                        updated_at=CURRENT_TIMESTAMP
+                    """,
+                    (pid, sid, price, off),
+                )
+                if old is None or round(float(old), 2) != round(price, 2):
+                    c.execute(
+                        "insert into price_history(product_id,store_id,price,source) values(?,?,?,'csv')",
+                        (pid, sid, price),
+                    )
+                    cur[(pid, sid)] = price
+
+                if safe_update_image(c, pid, r.get("image_url")):
+                    imgs += 1
+
+                c.execute("RELEASE SAVEPOINT row_import")
+                ok += 1
+            except Exception as exc:
+                c.execute("ROLLBACK TO SAVEPOINT row_import")
+                c.execute("RELEASE SAVEPOINT row_import")
+                bad.append({"line": i, "error": str(exc)})
+
         c.commit()
-    finally: c.close()
+    finally:
+        c.close()
+
+    return {
+        "imported": ok,
+        "images_updated": imgs,
+        "held_for_review": len(held),
+        "held": held[:50],
+        "bad_lines": bad,
+    }
+
     return {"imported": ok, "held_for_review": len(held), "held": held[:50], "bad_lines": bad}
 
 
