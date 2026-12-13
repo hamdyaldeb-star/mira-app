@@ -200,7 +200,7 @@ def init():
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
-     if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
+    if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
         c.execute("delete from distances")
         c.execute("delete from districts")
         c.execute("delete from stores")
@@ -226,14 +226,6 @@ def init():
                 if off: p = round(p * 0.85, 2)
                 c.execute("insert or ignore into prices(product_id,store_id,price,offer) values(?,?,?,?)", (pid, sid, p, off))
         c.commit()
-    for r in c.execute("select id, name from products").fetchall():
-        c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
-    c.commit()
-    c.close()
-
-            for i, k in enumerate(kms): c.execute("insert into distances values(?,?,?)", (did, i + 1, k))
-        c.commit()
-    ensure_catalog(c)
     for r in c.execute("select id, name from products").fetchall():
         c.execute("update products set name_norm=? where id=?", (norm_text(r["name"]), r["id"]))
     c.commit()
