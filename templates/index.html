@@ -45,6 +45,16 @@ footer{background:var(--g);color:#e8f5e9;text-align:center;padding:20px 12px;mar
  table.nt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:#789;margin-bottom:2px}
  table.nt td.c-price{background:#f3f8f6;border-radius:8px;padding:8px}
  .qb button{width:40px;height:44px}.qb input{width:52px}header small{display:none}}
+.p-cell{display:flex;align-items:center;gap:9px}.p-cell .thumb{flex:0 0 48px}.p-meta{flex:1;min-width:0}
+body.album-mode #nTree table.nt,body.album-mode #nTree table.nt tbody{display:block}
+body.album-mode #nTree table.nt tr:first-child{display:none}
+body.album-mode #nTree table.nt tr{display:inline-flex;flex-direction:column;align-items:center;text-align:center;width:calc(50% - 8px);margin:4px;padding:10px 6px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;vertical-align:top;position:relative}
+body.album-mode #nTree table.nt tr td{border:0;padding:4px 2px;width:100%}
+body.album-mode #nTree table.nt tr .c-chk{position:absolute;top:8px;right:8px;width:auto}
+body.album-mode #nTree table.nt tr .c-name{padding-right:28px}
+body.album-mode #nTree table.nt tr .thumb{width:76px!important;height:76px!important;font-size:40px!important;margin:0 auto 6px}
+body.album-mode #nTree table.nt tr .thumb img{width:76px!important;height:76px!important}
+
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
@@ -213,8 +223,23 @@ function renderTree(){
  $('nTree').innerHTML=h||'<div class="card">لا نتائج</div>';
  document.querySelectorAll('#nTree details').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}));
 }
-function rowHtml(p){const b=p.best;return `<tr id="r${p.id}" class="${p.selected?'':'off'}"><td class="c-chk"><input type="checkbox" ${p.selected?'checked':''} onchange="setSel(${p.id},this.checked)"></td><td class="c-name">${esc(p.item)} <span class="small">${esc(p.size||'')}</span></td><td data-l="المطلوب"><span class="qb"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></span></td><td data-l="المخزون"><span class="qb"><button onclick="bump(${p.id},'on_hand',-1)">−</button><input type="number" id="h${p.id}" value="${p.on_hand}" onchange="setF(${p.id},'on_hand',this.value)"><button onclick="bump(${p.id},'on_hand',1)">+</button></span></td><td class="net" id="n${p.id}" data-l="الصافي">${net(p)}</td><td class="c-price" data-l="السعر">${b?`<b>${b.price}</b> ر.س (${esc(b.store)})`:'-'}</td></tr>`}
-const find=id=>N.find(x=>x.id===id);
+function rowHtml(p){
+  const b = p.best;
+  const name = p.item || p.name || "";
+  return `<tr id="r${p.id}" class="${p.selected ? '' : 'off'}">
+    <td class="c-chk"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></td>
+    <td class="c-name">
+      <div class="p-cell">
+        ${prodThumb(name, p.category, p.image_url, 48)}
+        <div class="p-meta">${esc(name)} <span class="small">${esc(p.size || '')}</span></div>
+      </div>
+    </td>
+    <td data-l="المطلوب"><span class="qb"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></span></td>
+    <td data-l="المخزون"><span class="qb"><button onclick="bump(${p.id},'on_hand',-1)">−</button><input type="number" id="h${p.id}" value="${p.on_hand}" onchange="setF(${p.id},'on_hand',this.value)"><button onclick="bump(${p.id},'on_hand',1)">+</button></span></td>
+    <td class="net" id="n${p.id}" data-l="الصافي">${net(p)}</td>
+    <td class="c-price" data-l="السعر">${b ? `<b>${b.price}</b> ر.س (${esc(b.store)})` : '-'}</td>
+  </tr>`;
+}
 function touch(p){const n=$('n'+p.id);if(n){n.textContent=net(p);$('r'+p.id).classList.toggle('off',!p.selected)}renderBar()}
 function setF(id,f,v){const p=find(id);p[f]=Math.max(0,parseFloat(v)||0);const e=$((f=='qty'?'q':'h')+id);if(e)e.value=p[f];touch(p)}
 function bump(id,f,d){setF(id,f,find(id)[f]+d)}
@@ -325,170 +350,98 @@ async function rotateCode(){
   try{ const r = await post('/api/family/rotate-code', {}); $('mCode').textContent = r.code; toast('تم تحديث الرمز ✓'); }
   catch(e){ alert(e.message); }
 }
-(function(){
-  const d = document.createElement('div');
-  d.className = 'card';
-  d.style.margin = '10px auto';
-  d.innerHTML = '<input id="qBox" placeholder="🔍 ابحث عن صنف لمقارنة أسعاره وعروضه في كل المتاجر..." oninput="liveSearch(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ccc"><div id="qRes" style="margin-top:8px"></div>';
-  const appEl = document.getElementById('app');
-  if(appEl) appEl.insertBefore(d, appEl.children[1]);
-})();
-
-let _qT = null;
-function liveSearch(v){
-  clearTimeout(_qT);
-  const box = $('qRes');
-  if(!v || !v.trim()){ box.innerHTML = ''; return; }
-  _qT = setTimeout(async () => {
-    try{
-      const res = await api('/api/search?q=' + encodeURIComponent(v.trim()));
-      if(!Array.isArray(res) || !res.length){ box.innerHTML = '<p class="small">لا توجد نتائج مطابقة.</p>'; return; }
-      box.innerHTML = res.map(p => `<div style="border-top:1px solid #eee;padding:8px 0">
-        <b>${esc(p.name)}</b> <span class="small">(${esc(p.category || '')})</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
-                  ${(p.offers || []).map((o, idx) => `<span style="padding:4px 8px;border-radius:6px;font-size:13px;background:${idx===0?'#e6f4ea':'#f5f5f5'};border:1px solid ${idx===0?'#137333':'#ddd'}">
-            ${esc(o.store)}: <b>${o.price} ر.س</b> ${o.unit_info ? `<small>(${o.unit_info.unit_price} ر.س/${esc(o.unit_info.unit)})</small>` : ''} <small style="color:${o.status && o.status.stale?'#b00':'#137333'}">[${esc((o.status && o.status.label) || 'محدّث')}]</small> ${o.offer ? '🔥' : ''}
-          </span>`).join('')}
-        </div>
-      </div>`).join('');
-    }catch(e){ box.innerHTML = ''; }
-  }, 250);
-}
- const CAT_ICON = {
-  "الألبان والأجبان": "🥛",
-  "الألبان والمخبوزات": "🥛",
-  "التموين والأرز": "🍚",
-  "الزيوت والسمن": "🫒",
-  "المخبوزات": "🍞",
-  "الطازج واللحوم": "🍗",
-  "المنظفات": "🧴",
-  "المنظفات والعناية": "🧴",
-  "المشروبات": "🧃",
-  "المشروبات والقهوة": "☕",
-  "الفواكه والخضار": "🍎",
-  "البهارات والتوابل": "🌶️",
-  "القهوة والمشروبات الساخنة": "☕",
-  "مستلزمات الأطفال": "🍼",
-  "معلبات وجاهزة": "🥫",
-  "وجبات خفيفة": "🍫"
+const CAT_ICON = {
+  "الألبان والأجبان": "🥛", "الألبان والمخبوزات": "🥛",
+  "التموين والأرز": "🍚", "الزيوت والسمن": "🫒",
+  "المخبوزات": "🍞", "الطازج واللحوم": "🍗",
+  "المنظفات": "🧴", "المنظفات والعناية": "🧴",
+  "المشروبات": "🧃", "المشروبات والقهوة": "☕",
+  "الفواكه والخضار": "🍎", "البهارات والتوابل": "🌶️",
+  "القهوة والمشروبات الساخنة": "☕", "مستلزمات الأطفال": "🍼",
+  "معلبات وجاهزة": "🥫", "وجبات خفيفة": "🍫"
 };
-
-function safeEsc(v) {
-  if (typeof esc === "function") return esc(v);
-  return String(v ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
-}
 
 function prodThumb(name, cat, imgUrl, size = 48) {
   const icon = CAT_ICON[cat] || "🛒";
   const box = `width:${size}px;height:${size}px;border-radius:10px;background:#f4f7f5;display:inline-flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.55)}px;flex-shrink:0;overflow:hidden;border:1px solid #e0e6e2`;
   if (imgUrl) {
-    return `<span class="thumb" style="${box}"><img src="${safeEsc(imgUrl)}" alt="${safeEsc(name || "")}" loading="lazy" decoding="async" width="${size}" height="${size}" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none';this.parentElement.textContent='${icon}'"></span>`;
+    return `<span class="thumb" style="${box}"><img src="${esc(imgUrl)}" alt="${esc(name || '')}" loading="lazy" decoding="async" width="${size}" height="${size}" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none';this.parentElement.textContent='${icon}'"></span>`;
   }
   return `<span class="thumb" style="${box}" aria-hidden="true">${icon}</span>`;
 }
 
 let VIEW_MODE = "list";
-try {
-  VIEW_MODE = localStorage.getItem("mira_view") || "list";
-} catch (e) {}
+try { VIEW_MODE = localStorage.getItem("mira_view") || "list"; } catch (e) {}
 
-function setViewMode(mode) {
-  VIEW_MODE = mode === "album" ? "album" : "list";
-  try {
-    localStorage.setItem("mira_view", VIEW_MODE);
-  } catch (e) {}
+window.setViewMode = function (m) {
+  VIEW_MODE = m === "album" ? "album" : "list";
+  try { localStorage.setItem("mira_view", VIEW_MODE); } catch (e) {}
   document.body.classList.toggle("album-mode", VIEW_MODE === "album");
-  const listBtn = document.getElementById("btnList");
-  const albumBtn = document.getElementById("btnAlbum");
-  if (listBtn) {
-    listBtn.classList.toggle("on", VIEW_MODE === "list");
-    listBtn.setAttribute("aria-pressed", VIEW_MODE === "list");
-  }
-  if (albumBtn) {
-    albumBtn.classList.toggle("on", VIEW_MODE === "album");
-    albumBtn.setAttribute("aria-pressed", VIEW_MODE === "album");
-  }
-}
+  const l = document.getElementById("btnList");
+  const a = document.getElementById("btnAlbum");
+  if (l) { l.classList.toggle("on", VIEW_MODE === "list"); l.setAttribute("aria-pressed", VIEW_MODE === "list"); }
+  if (a) { a.classList.toggle("on", VIEW_MODE === "album"); a.setAttribute("aria-pressed", VIEW_MODE === "album"); }
+};
 
-function buildViewToggle() {
-  if (document.getElementById("viewToggleBar")) return;
-  const bar = document.createElement("div");
-  bar.id = "viewToggleBar";
-  bar.className = "seg";
-  bar.style.cssText = "max-width:240px;margin:8px auto;display:flex;gap:6px";
-  bar.innerHTML = `
-    <button type="button" id="btnList" class="${VIEW_MODE === "list" ? "on" : ""}" aria-pressed="${VIEW_MODE === "list"}" onclick="setViewMode('list')">☰ قائمة</button>
-    <button type="button" id="btnAlbum" class="${VIEW_MODE === "album" ? "on" : ""}" aria-pressed="${VIEW_MODE === "album"}" onclick="setViewMode('album')">⊞ ألبوم صور</button>
+(function () {
+  const needsSec = document.getElementById("needs");
+  const tree = document.getElementById("nTree");
+  if (!needsSec || !tree) return;
+
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <input id="qBox" placeholder="🔍 ابحث عن صنف لمقارنة أسعاره وعروضه..." oninput="liveSearch(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ccc">
+    <div id="qRes" style="margin-top:8px"></div>
+    <div id="viewToggleBar" class="seg" style="max-width:240px;margin:10px auto 0;display:flex;gap:6px">
+      <button type="button" id="btnList" class="${VIEW_MODE === 'list' ? 'on' : ''}" aria-pressed="${VIEW_MODE === 'list'}" onclick="setViewMode('list')">☰ قائمة</button>
+      <button type="button" id="btnAlbum" class="${VIEW_MODE === 'album' ? 'on' : ''}" aria-pressed="${VIEW_MODE === 'album'}" onclick="setViewMode('album')">⊞ ألبوم صور</button>
+    </div>
   `;
-  const anchor = document.getElementById("qRes") || document.getElementById("needsBox");
-  if (anchor && anchor.parentElement) {
-    anchor.parentElement.after(bar);
-  } else {
-    document.body.prepend(bar);
-  }
-}
-
-function categoryFromRow(row) {
-  const holder = row.closest("[data-category], details");
-  if (holder) {
-    if (holder.getAttribute("data-category")) return holder.getAttribute("data-category");
-    const sum = holder.querySelector("summary, h2, h3, .cat-title");
-    if (sum) return sum.textContent.replace(/\(\d+\)/g, "").replace(/[✓✔]/g, "").trim();
-  }
-  return "";
-}
-
-function decorateRow(row) {
-  if (!row || row.querySelector(":scope > .thumb") || row.classList.contains("no-thumb")) return;
-  const img = row.querySelector("img[data-product-img], img.product-img");
-  const imgUrl = img ? (img.getAttribute("data-product-img") || img.getAttribute("src")) : "";
-  const nameEl = row.querySelector(".p-name, .product-name, b, strong");
-  const name = nameEl ? nameEl.textContent.trim() : "";
-  const cat = row.getAttribute("data-cat") || categoryFromRow(row);
-
-  const thumb = document.createElement("span");
-  thumb.innerHTML = prodThumb(name, cat, imgUrl, 48);
-  row.insertBefore(thumb.firstElementChild, row.firstChild);
-  row.classList.add("has-thumb");
-}
-
-function decorateAllRows(root = document) {
-  root.querySelectorAll("#needsBox .row, #qRes .row, .product-row").forEach(decorateRow);
-}
-
-(function initImageView() {
-  const style = document.createElement("style");
-  style.textContent = `
-    .has-thumb{display:flex;align-items:center;gap:10px}
-    .has-thumb .thumb{flex:0 0 48px}
-    body.album-mode #needsBox details > div{display:flex;flex-wrap:wrap;gap:8px;padding:6px}
-    body.album-mode #needsBox .row{
-      display:flex;flex-direction:column;align-items:center;text-align:center;
-      width:calc(50% - 8px);margin:0;padding:12px 8px;
-      border:1px solid #e5e7eb;border-radius:12px;background:#fff
-    }
-    body.album-mode #needsBox .row .thumb{width:76px!important;height:76px!important;font-size:40px!important;margin:0 auto 6px}
-    body.album-mode #needsBox .row .thumb img{width:76px!important;height:76px!important}
-  `;
-  document.head.appendChild(style);
-
-  buildViewToggle();
-  setViewMode(VIEW_MODE);
-  decorateAllRows();
-
-  const target = document.getElementById("needsBox") || document.body;
-  const observer = new MutationObserver(mutations => {
-    for (const m of mutations) {
-      m.addedNodes.forEach(node => {
-        if (node.nodeType !== 1) return;
-        if (node.matches?.(".row, .product-row")) decorateRow(node);
-        node.querySelectorAll?.(".row, .product-row").forEach(decorateRow);
-      });
-    }
-  });
-  observer.observe(target, { childList: true, subtree: true });
+  needsSec.insertBefore(card, tree);
+  window.setViewMode(VIEW_MODE);
 })();
- boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
-</script></body></html>
+
+let _qT = null;
+
+window.liveSearch = function (v) {
+  clearTimeout(_qT);
+  const box = document.getElementById("qRes");
+  if (!box) return;
+
+  if (!v || !v.trim()) {
+    box.innerHTML = "";
+    return;
+  }
+
+  _qT = setTimeout(async () => {
+    try {
+      const res = await api("/api/search?q=" + encodeURIComponent(v.trim()));
+      if (!Array.isArray(res) || !res.length) {
+        box.innerHTML = '<p class="small">لا توجد نتائج مطابقة.</p>';
+        return;
+      }
+
+      box.innerHTML = res.map(p => `
+        <div style="border-top:1px solid #eee;padding:10px 0;display:flex;gap:10px">
+          ${prodThumb(p.name, p.category, p.image_url, 48)}
+          <div style="flex:1">
+            <b>${esc(p.name)}</b> <span class="small">(${esc(p.category || '')})</span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+              ${(p.offers || []).map((o, idx) => `
+                <span style="padding:4px 8px;border-radius:6px;font-size:13px;background:${idx === 0 ? '#e6f4ea' : '#f5f5f5'};border:1px solid ${idx === 0 ? '#137333' : '#ddd'}">
+                  ${esc(o.store)}: <b>${o.price} ر.س</b>
+                  ${o.unit_info ? `<small>(${o.unit_info.unit_price} ر.س/${esc(o.unit_info.unit)})</small>` : ""}
+                  <small style="color:${o.status && o.status.stale ? '#b00' : '#137333'}">[${esc((o.status && o.status.label) || 'محدّث')}]</small>
+                  ${o.offer ? "🔥" : ""}
+                </span>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `).join("");
+    } catch (e) {
+      box.innerHTML = '<p class="small">تعذر تحميل النتائج.</p>';
+    }
+  }, 250);
+};
