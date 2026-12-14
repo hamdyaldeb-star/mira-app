@@ -503,30 +503,46 @@ def import_csv(text):
     }
 
 def fetch_off_image(barcode="", name=""):
+    import json
+    import urllib.parse
     import urllib.request
-    headers = {"User-Agent": "MiraApp/1.0"}
-    urls = []
-    if barcode and barcode.strip():
-        urls.append("https://openfoodfacts.org" + urllib.parse.quote(barcode.strip()) + ".json?fields=image_front_small_url,image_front_url")
-    if name and name.strip():
-        short_name = " ".join(name.strip().split()[:2])
-        q = urllib.parse.quote(short_name)
-        urls.append("https://openfoodfacts.org" + q + "&search_simple=1&action=process&json=1&page_size=5&fields=image_front_small_url,image_front_url")
-    for u in urls:
-        try:
-            req = urllib.request.Request(u, headers=headers)
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode("utf-8", "ignore"))
-                if "product" in data:
-                    img = data["product"].get("image_front_small_url") or data["product"].get("image_front_url")
-                    if img and img.startswith("https://"): return img
-                for p in data.get("products", []):
-                    img = p.get("image_front_small_url") or p.get("image_front_url")
-                    if img and img.startswith("https://"): return img
-        except Exception:
-            continue
-    return None
 
+    headers = {"User-Agent": "MiraApp/1.0 (contact: your-email@example.com)"}
+    base = "https://world.openfoodfacts.org"
+
+    def read_json(url):
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            return json.loads(resp.read().decode("utf-8", "ignore"))
+
+    if barcode and barcode.strip():
+        try:
+            code = urllib.parse.quote(barcode.strip())
+            url = f"{base}/api/v0/product/{code}.json?fields=image_front_url,image_front_small_url"
+            product = read_json(url).get("product") or {}
+            img = product.get("image_front_url") or product.get("image_front_small_url")
+            if img:
+                return img
+        except Exception:
+            pass
+
+    if name and name.strip():
+        try:
+            short_name = " ".join(name.strip().split()[:3])
+            q = urllib.parse.quote(short_name)
+            url = (
+                f"{base}/cgi/search.pl?search_terms={q}"
+                "&search_simple=1&action=process&json=1&page_size=5"
+                "&fields=image_front_url,image_front_small_url"
+            )
+            for product in read_json(url).get("products", []):
+                img = product.get("image_front_url") or product.get("image_front_small_url")
+                if img:
+                    return img
+        except Exception:
+            pass
+
+    return ""
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
