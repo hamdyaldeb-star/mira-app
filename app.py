@@ -658,7 +658,7 @@ class H(BaseHTTPRequestHandler):
                        updated += 1
                    else:
                       run("UPDATE products SET image_url='none' WHERE id=?", (r["id"],))
-              rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
+               rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
               return self.send(200, {"updated": updated, "remaining": rem})
 
 
