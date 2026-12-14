@@ -260,13 +260,13 @@ function cardHtml(p) {
   const b = p.best, title = p.item || p.name || '';
   const meta = [p.brand, p.size].filter(Boolean).map(esc).join(' · ');
   const hasImg = p.image_url && p.image_url !== 'none';
-  const hasImg = p.image_url && p.image_url !== 'none';
   const img = hasImg ? `<img src="${esc(p.image_url)}" alt="${esc(title)}" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;margin:6px auto 0">` : `<div class="thumb" style="width:76px;height:76px;border-radius:10px;background:#f4f7f5;display:flex;align-items:center;justify-content:center;font-size:36px">${(typeof CAT_ICON !== 'undefined' && CAT_ICON[p.category]) || '🛒'}</div>`;
-
+  return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
+    <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
     ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
     <div class="p-price">${b ? `<b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
     <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
-   ${p.on_hand > 0 ? `<button class="p-stock" onclick="editStock(${p.id})">المخزون: ${p.on_hand}</button>` : `<button class="p-stock" onclick="editStock(${p.id})">+ مخزون</button>`}
+    ${p.on_hand > 0 ? `<button class="p-stock" onclick="editStock(${p.id})">المخزون: ${p.on_hand}</button>` : `<button class="p-stock" onclick="editStock(${p.id})">+ مخزون</button>`}
   </article>`;
 }
 
