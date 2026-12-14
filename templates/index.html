@@ -554,7 +554,7 @@ window.liveSearch = function (v) {
   };
  window.autoFillImgs = async function(){
   toast('جاري جلب الصور أوتوماتيكياً...');
-   const k = ($('ak') && $('ak').value) || sessionStorage.getItem('ak') || '';
+   const k = ($('admKey') && $('admKey').value) || sessionStorage.getItem('mira_ak') || '';
    const res = await fetch('/api/admin/auto_images', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Key': k },
