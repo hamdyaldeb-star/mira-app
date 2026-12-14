@@ -448,25 +448,6 @@ window.setViewMode = function (m) {
   if (a) { a.classList.toggle("on", VIEW_MODE === "album"); a.setAttribute("aria-pressed", VIEW_MODE === "album"); }
 };
 
-(function () {
-  const needsSec = document.getElementById("needs");
-  const tree = document.getElementById("nTree");
-  if (!needsSec || !tree) return;
-
-  const card = document.createElement("div");
-  card.className = "card";
-  card.innerHTML = `
-    <input id="qBox" placeholder="🔍 ابحث عن صنف لمقارنة أسعاره وعروضه..." oninput="liveSearch(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #ccc">
-    <div id="qRes" style="margin-top:8px"></div>
-    <div id="viewToggleBar" class="seg" style="max-width:240px;margin:10px auto 0;display:flex;gap:6px">
-      <button type="button" id="btnList" class="${VIEW_MODE === 'list' ? 'on' : ''}" aria-pressed="${VIEW_MODE === 'list'}" onclick="setViewMode('list')">☰ قائمة</button>
-      <button type="button" id="btnAlbum" class="${VIEW_MODE === 'album' ? 'on' : ''}" aria-pressed="${VIEW_MODE === 'album'}" onclick="setViewMode('album')">⊞ ألبوم صور</button>
-    </div>
-  `;
-  needsSec.insertBefore(card, tree);
-  window.setViewMode(VIEW_MODE);
-})();
-
 let _qT = null;
 
 window.liveSearch = function (v) {
