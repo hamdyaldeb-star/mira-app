@@ -552,24 +552,6 @@ window.liveSearch = function (v) {
     if(typeof boot === 'function') await boot();
     refreshImgAdminList();
   };
-  window.autoFillImgs = async function(){
-    toast('جاري جلب الصور أوتوماتيكياً...');
-    const r = await api('/api/admin/auto_images', {
-      method: 'POST',
-      headers: { ...H(), 'Content-Type': 'application/json' },
-      body: '{}'
-    });
-    toast(`تم تحديث ${r.updated} صورة · المتبقي ${r.remaining}`);
-    if(typeof boot === 'function') await boot();
-    refreshImgAdminList();
-  };
-
-  const r = await res.json();
-  if (!res.ok) return toast(r.error || 'خطأ في مفتاح المدير');
-  toast(`تم تحديث ${r.updated} صورة · المتبقي ${r.remaining}`);
-  if(typeof boot === 'function') await boot();
-  refreshImgAdminList();
-};
 
 
   setTimeout(refreshImgAdminList, 800);
