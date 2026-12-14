@@ -272,7 +272,12 @@ function cardHtml(p) {
 function renderTree() {
   const q = $('nq').value.trim(), oo = $('no').checked;
   const cats = [...new Set(N.map(p => p.category))];
-  const items = N.filter(p => (CUR_CAT === 'all' || p.category === CUR_CAT) && (!q || (p.name + p.category).includes(q)) && (!oo || (p.best && p.best.offer)));
+    const qn = q.toLowerCase();
+  const items = N.filter(p =>
+    (qn || CUR_CAT === 'all' || p.category === CUR_CAT) &&
+    (!qn || ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.brand || '')).toLowerCase().includes(qn)) &&
+    (!oo || (p.best && p.best.offer))
+  );
   const tabs = [`<button class="${CUR_CAT === 'all' ? 'on' : ''}" onclick="setCat('all')">الكل (${N.length})</button>`, ...cats.map(c => `<button class="${CUR_CAT === c ? 'on' : ''}" onclick="setCat('${esc(c)}')">${esc(c)} (${N.filter(p => p.category === c).length})</button>`)].join('');
   const head = `<div class="list-head"><span>${items.length} صنف</span><span><button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(true)">تحديد المعروض</button> <button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(false)">إلغاء</button></span></div>`;
   $('nTree').innerHTML = `<div class="cat-strip">${tabs}</div>${head}${items.length ? `<div class="prod-grid">${items.map(cardHtml).join('')}</div>` : '<div class="card">لا توجد أصناف مطابقة.</div>'}`;
