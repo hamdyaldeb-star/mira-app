@@ -233,17 +233,51 @@ const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected'];
 const dirtyIds=()=>N.filter(p=>ORIG[p.id]&&F.some(f=>p[f]!=ORIG[p.id][f])).map(p=>p.id);
 async function loadNeeds(){N=await api('/api/needs?district='+$('nd').value);ORIG={};N.forEach(p=>ORIG[p.id]={qty:p.qty,on_hand:p.on_hand,selected:p.selected});renderTree();renderBar();$('nBar').style.display='flex'}
 function distChange(){loadNeeds()}
-function renderTree(){
- const q=$('nq').value.trim(),oo=$('no').checked;GR=[];const cats={};
- N.forEach(p=>{if(q&&!(p.name+p.category).includes(q))return;if(oo&&!(p.best&&p.best.offer))return;((cats[p.category]??={})[p.brand]??=[]).push(p)});
- let h='';Object.entries(cats).forEach(([c,brands])=>{const all=Object.values(brands).flat();const gi=GR.push(all.map(x=>x.id))-1;const k='c:'+c;
- h+=`<details data-k="${esc(k)}" ${(OPEN.has(k)||q)?'open':''}><summary><input type="checkbox" ${all.every(x=>x.selected)?'checked':''} onclick="event.stopPropagation()" onchange="selAll(${gi},this.checked)"> ${esc(c)} <span class="cnt">(${all.length})</span></summary>`;
- Object.entries(brands).forEach(([b,items])=>{const gj=GR.push(items.map(x=>x.id))-1;const k2=k+'|'+b;
- h+=`<details data-k="${esc(k2)}" ${(OPEN.has(k2)||q)?'open':''}><summary><input type="checkbox" ${items.every(x=>x.selected)?'checked':''} onclick="event.stopPropagation()" onchange="selAll(${gj},this.checked)"> ${esc(b)} <span class="cnt">(${items.length})</span></summary>
- <table class="nt"><tr><th>طلب</th><th>الصنف</th><th>المطلوب</th><th>المخزون</th><th>الصافي</th><th>السعر</th></tr>${items.map(rowHtml).join('')}</table></details>`});h+='</details>'});
- $('nTree').innerHTML=h||'<div class="card">لا نتائج</div>';
- document.querySelectorAll('#nTree details').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.k):OPEN.delete(d.dataset.k)}));
+let CUR_CAT = 'all';
+
+function setCat(c) { CUR_CAT = c; renderTree(); }
+
+function editStock(id) {
+  const p = find(id);
+  const v = prompt('المتوفر في المنزل:', p.on_hand);
+  if (v === null) return;
+  setF(id, 'on_hand', v);
+  const btn = document.querySelector(`#pc${id} .p-stock`);
+  if (btn) btn.textContent = `المخزون المنزلي: ${p.on_hand}`;
 }
+
+function selectVisible(v) {
+  const q = $('nq').value.trim(), oo = $('no').checked;
+  N.forEach(p => {
+    if ((CUR_CAT === 'all' || p.category === CUR_CAT) && (!q || (p.name + p.category).includes(q)) && (!oo || (p.best && p.best.offer))) {
+      p.selected = v ? 1 : 0;
+    }
+  });
+  renderTree(); renderBar();
+}
+
+function cardHtml(p) {
+  const b = p.best, title = p.item || p.name || '';
+  const meta = [p.brand, p.size].filter(Boolean).map(esc).join(' · ');
+  const img = p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(title)}" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;margin:6px auto 0">` : `<div class="thumb" style="width:76px;height:76px;border-radius:10px;background:#f4f7f5;display:flex;align-items:center;justify-content:center;font-size:36px">${(typeof CAT_ICON !== 'undefined' && CAT_ICON[p.category]) || '🛒'}</div>`;
+  return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
+    <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
+    ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
+    <div class="p-price">${b ? `<b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
+    <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
+    <button class="p-stock" onclick="editStock(${p.id})">المخزون المنزلي: ${p.on_hand}</button>
+  </article>`;
+}
+
+function renderTree() {
+  const q = $('nq').value.trim(), oo = $('no').checked;
+  const cats = [...new Set(N.map(p => p.category))];
+  const items = N.filter(p => (CUR_CAT === 'all' || p.category === CUR_CAT) && (!q || (p.name + p.category).includes(q)) && (!oo || (p.best && p.best.offer)));
+  const tabs = [`<button class="${CUR_CAT === 'all' ? 'on' : ''}" onclick="setCat('all')">الكل (${N.length})</button>`, ...cats.map(c => `<button class="${CUR_CAT === c ? 'on' : ''}" onclick="setCat('${esc(c)}')">${esc(c)} (${N.filter(p => p.category === c).length})</button>`)].join('');
+  const head = `<div class="list-head"><span>${items.length} صنف</span><span><button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(true)">تحديد المعروض</button> <button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(false)">إلغاء</button></span></div>`;
+  $('nTree').innerHTML = `<div class="cat-strip">${tabs}</div>${head}${items.length ? `<div class="prod-grid">${items.map(cardHtml).join('')}</div>` : '<div class="card">لا توجد أصناف مطابقة.</div>'}`;
+}
+
 function rowHtml(p){
   const b = p.best;
   const name = p.item || p.name || "";
@@ -268,10 +302,19 @@ function setSel(id,v){const p=find(id);p.selected=v?1:0;touch(p)}
 function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);renderTree();renderBar()}
 function openAll(o){document.querySelectorAll('#nTree details').forEach(d=>{d.open=o})}
 async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderBar();toast('تم الحفظ ✓')}
-function renderBar(){const dn=dirtyIds().length;$('nBar').classList.toggle('dirty',dn>0);$('nSum').innerHTML=dn?`✏️ <b>${dn}</b> تعديل غير محفوظ`:`الأصناف المحددة: <b>${N.filter(p=>p.selected&&net(p)>0).length}</b>`;$('nAct').innerHTML=dn?`<button class="btn ghost" style="padding:8px 12px;min-height:38px" onclick="loadNeeds()">إلغاء</button><button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="saveNeeds()">💾 حفظ</button>`:''}
+function renderBar() {
+  const dn = dirtyIds().length;
+  const sel = N.filter(p => p.selected && net(p) > 0);
+  const total = sel.reduce((s, p) => s + (p.best ? p.best.price * net(p) : 0), 0);
+  $('nBar').classList.toggle('dirty', dn > 0);
+  $('nSum').innerHTML = dn
+    ? `✏️ <b>${dn}</b> تعديل غير محفوظ`
+    : `الأصناف المحددة: <b>${sel.length}</b> · الإجمالي التقديري: <b>${total.toFixed(2)} ر.س</b>`;
+  $('nAct').innerHTML = dn
+    ? `<button class="btn ghost" style="padding:8px 12px;min-height:38px" onclick="loadNeeds()">إلغاء</button> <button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="saveNeeds()">💾 حفظ</button>`
+    : `<button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="show('plan')">🛒 عرض الخطة</button>`;
+}
 
-const TK='mira_trip';let TRIP=JSON.parse(localStorage.getItem(TK)||'{"fuel":0.9,"km":{}}');
-function saveTrip(){TRIP.fuel=parseFloat($('fuel').value)||0.9;localStorage.setItem(TK,JSON.stringify(TRIP))}
 function resetTrip(){TRIP={fuel:0.9,km:{}};localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
 function kmSet(id,v){if(v==='')delete TRIP.km[id];else TRIP.km[id]=parseFloat(v);localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
 async function loadPlan(){
