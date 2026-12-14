@@ -505,6 +505,7 @@ window.liveSearch = function (v) {
     </div>
     <div id="imgPrevBox" style="text-align:center;margin:8px 0"></div>
     <button type="button" class="btn" style="width:100%" onclick="saveAdminImg()">💾 حفظ الصورة</button>
+    <button type="button" class="btn alt" style="width:100%;margin-top:6px" onclick="autoFillImgs()">⚡ تغذية الصور أوتوماتيكياً (25 صنفاً)</button>
   `;
   adm.insertBefore(c, adm.children[1]);
 
@@ -551,6 +552,14 @@ window.liveSearch = function (v) {
     if(typeof boot === 'function') await boot();
     refreshImgAdminList();
   };
+ window.autoFillImgs = async function(){
+  toast('جاري جلب الصور أوتوماتيكياً...');
+  const r = await post('/api/admin/auto_images', {});
+  toast(`تم تحديث ${r.updated} صورة · المتبقي ${r.remaining}`);
+  if(typeof boot === 'function') await boot();
+  refreshImgAdminList();
+};
+
   setTimeout(refreshImgAdminList, 800);
 })();
 
