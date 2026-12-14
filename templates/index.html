@@ -55,6 +55,27 @@ body.album-mode #nTree table.nt tr .c-name{padding-right:28px}
 body.album-mode #nTree table.nt tr .thumb{width:76px!important;height:76px!important;font-size:40px!important;margin:0 auto 6px}
 body.album-mode #nTree table.nt tr .thumb img{width:76px!important;height:76px!important}
 
+#nTree .cat-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;scrollbar-width:none}
+#nTree .cat-strip::-webkit-scrollbar{display:none}
+#nTree .cat-strip button{white-space:nowrap;border:1px solid #d7e2dc;background:#fff;border-radius:999px;padding:8px 14px;color:#315;cursor:pointer;font-size:13px}
+#nTree .cat-strip button.on{background:var(--g2);color:#fff;border-color:var(--g2);font-weight:700}
+#nTree .list-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-size:13px;color:#567}
+#nTree .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
+#nTree .p-card{position:relative;background:#fff;border:1px solid #e2e9e5;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px #0001}
+#nTree .p-card.off{opacity:.45}
+#nTree .p-check{position:absolute;top:8px;right:8px}
+#nTree .p-check input{width:22px;height:22px;accent-color:var(--g2)}
+#nTree .p-card .thumb{margin:6px auto 0}
+#nTree .p-title{font-weight:700;font-size:14px;line-height:1.4;min-height:38px}
+#nTree .p-sub{font-size:12px;color:#678}
+#nTree .p-price{font-size:14px;color:#315}
+#nTree .p-price b{color:var(--g2);font-size:16px}
+#nTree .p-store{font-size:11px;background:#eef6f1;padding:2px 6px;border-radius:6px;color:#3a6}
+#nTree .p-qty{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:auto}
+#nTree .p-qty button{width:38px;height:38px;border:0;border-radius:9px;background:#dbe9e3;font-size:20px;cursor:pointer}
+#nTree .p-qty input{width:46px;text-align:center;padding:8px 2px;margin:0;font-size:15px}
+#nTree .p-stock{border:1px solid #e2e9e5;background:#f7faf8;color:#567;border-radius:8px;padding:6px;font-size:11px;cursor:pointer}
+@media(max-width:700px){#nTree .prod-grid{grid-template-columns:repeat(2,1fr);gap:8px}#nTree .p-card{padding:8px}}
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
