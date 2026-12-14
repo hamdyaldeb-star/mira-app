@@ -648,16 +648,19 @@ class H(BaseHTTPRequestHandler):
                 run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
                 return self.send(200, {"ok": True})
             if p == "/api/admin/auto_images":
-                if not self.admin(): return
-                missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 25")
-                updated = 0
-                for r in missing:
-                    img = fetch_off_image(r.get("barcode") or "", r.get("name") or "")
-                    if img:
-                        run("UPDATE products SET image_url=? WHERE id=?", (img, r["id"]))
-                        updated += 1
-                rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
-                return self.send(200, {"updated": updated, "remaining": rem})
+            if not self.admin(): return
+            missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 10")
+            updated = 0
+            for r in missing:
+                img = fetch_off_image(r.get("barcode") or "", r.get("name") or "")
+                if img:
+                    run("UPDATE products SET image_url=? WHERE id=?", (img, r["id"]))
+                    updated += 1
+                else:
+                    run("UPDATE products SET image_url='none' WHERE id=?", (r["id"],))
+            rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
+            return self.send(200, {"updated": updated, "remaining": rem})
+
 
             if p == "/api/auth/forgot":
                 if limited("fg" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
