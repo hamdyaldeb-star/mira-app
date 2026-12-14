@@ -630,7 +630,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(400, {"error": "رابط صورة غير صالح"})
                 run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
                 return self.send(200, {"ok": True})
-                            if p == "/api/admin/auto_images":
+            if p == "/api/admin/auto_images":
                 if not self.admin(): return
                 missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 25")
                 updated = 0
