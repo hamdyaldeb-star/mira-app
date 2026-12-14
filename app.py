@@ -648,10 +648,10 @@ class H(BaseHTTPRequestHandler):
                 run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
                 return self.send(200, {"ok": True})
             if p == "/api/admin/auto_images":
-            if not self.admin(): return
-            missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 10")
-            updated = 0
-            for r in missing:
+                if not self.admin(): return
+                missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 10")
+                updated = 0
+                for r in missing:
                 img = fetch_off_image(r.get("barcode") or "", r.get("name") or "")
                 if img:
                     run("UPDATE products SET image_url=? WHERE id=?", (img, r["id"]))
