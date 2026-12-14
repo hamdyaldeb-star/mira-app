@@ -504,13 +504,14 @@ def import_csv(text):
 
 def fetch_off_image(barcode="", name=""):
     import urllib.request
-    headers = {"User-Agent": "MiraApp/1.0 (https://onrender.com)"}
+    headers = {"User-Agent": "MiraApp/1.0"}
     urls = []
     if barcode and barcode.strip():
-        urls.append(f"https://openfoodfacts.org{urllib.parse.quote(barcode.strip())}.json?fields=image_front_small_url,image_front_url")
+        urls.append("https://openfoodfacts.org" + urllib.parse.quote(barcode.strip()) + ".json?fields=image_front_small_url,image_front_url")
     if name and name.strip():
-        q = urllib.parse.quote(name.strip())
-        urls.append(f"https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=5&fields=image_front_small_url,image_front_url")
+        short_name = " ".join(name.strip().split()[:2])
+        q = urllib.parse.quote(short_name)
+        urls.append("https://openfoodfacts.org" + q + "&search_simple=1&action=process&json=1&page_size=5&fields=image_front_small_url,image_front_url")
     for u in urls:
         try:
             req = urllib.request.Request(u, headers=headers)
