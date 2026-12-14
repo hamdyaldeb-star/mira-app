@@ -243,7 +243,7 @@ function editStock(id) {
   if (v === null) return;
   setF(id, 'on_hand', v);
   const btn = document.querySelector(`#pc${id} .p-stock`);
-  if (btn) btn.textContent = `المخزون المنزلي: ${p.on_hand}`;
+  if (btn) btn.textContent = p.on_hand > 0 ? `المخزون: ${p.on_hand}` : '+ مخزون';
 }
 
 function selectVisible(v) {
@@ -265,7 +265,7 @@ function cardHtml(p) {
     ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
     <div class="p-price">${b ? `<b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
     <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
-    <button class="p-stock" onclick="editStock(${p.id})">المخزون المنزلي: ${p.on_hand}</button>
+   ${p.on_hand > 0 ? `<button class="p-stock" onclick="editStock(${p.id})">المخزون: ${p.on_hand}</button>` : `<button class="p-stock" onclick="editStock(${p.id})">+ مخزون</button>`}
   </article>`;
 }
 
@@ -303,6 +303,7 @@ function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);renderTree();rende
 function openAll(o){document.querySelectorAll('#nTree details').forEach(d=>{d.open=o})}
 async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderBar();toast('تم الحفظ ✓')}
 function renderBar() {
+  $('nBar').style.display = N.length ? 'flex' : 'none';
   const dn = dirtyIds().length;
   const sel = N.filter(p => p.selected && net(p) > 0);
   const total = sel.reduce((s, p) => s + (p.best ? p.best.price * net(p) : 0), 0);
