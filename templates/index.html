@@ -76,6 +76,10 @@ body.album-mode #nTree table.nt tr .thumb img{width:76px!important;height:76px!i
 #nTree .p-qty input{width:46px;text-align:center;padding:8px 2px;margin:0;font-size:15px}
 #nTree .p-stock{border:1px solid #e2e9e5;background:#f7faf8;color:#567;border-radius:8px;padding:6px;font-size:11px;cursor:pointer}
 @media(max-width:700px){#nTree .prod-grid{grid-template-columns:repeat(2,1fr);gap:8px}#nTree .p-card{padding:8px}}
+#nTree .p-all{display:none;flex-direction:column;gap:4px;background:#f7faf8;border:1px solid #e2e9e5;border-radius:8px;padding:6px;font-size:12px}
+#nTree .p-all.on{display:flex}
+#nTree .p-all div{display:flex;justify-content:space-between;align-items:center}
+#nTree .p-more{background:none;border:0;color:var(--g2);font-size:11px;cursor:pointer;padding:2px 0;text-align:right;font-weight:700}
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
@@ -261,13 +265,21 @@ function cardHtml(p) {
   const meta = [p.brand, p.size].filter(Boolean).map(esc).join(' · ');
   const hasImg = p.image_url && p.image_url !== 'none';
   const img = hasImg ? `<img src="${esc(p.image_url)}" alt="${esc(title)}" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;margin:6px auto 0">` : `<div class="thumb" style="width:76px;height:76px;border-radius:10px;background:#f4f7f5;display:flex;align-items:center;justify-content:center;font-size:36px">${(typeof CAT_ICON !== 'undefined' && CAT_ICON[p.category]) || '🛒'}</div>`;
+  const prices = (p.prices || []).slice().sort((a, x) => a.price - x.price);
+  const allHtml = prices.length > 1
+    ? `<button type="button" class="p-more" onclick="this.nextElementSibling.classList.toggle('on')">▾ أسعار ${prices.length} متاجر</button>
+       <div class="p-all">${prices.map(x => `<div><span>${esc(x.store)} ${x.offer ? '🔥' : ''}</span><b>${x.price} ر.س</b></div>`).join('')}</div>`
+    : '';
   return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
     <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
     ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
-    <div class="p-price">${b ? `<b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
+    <div class="p-price">${b ? `<small style="color:#678">أقل سعر:</small> <b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
+    ${allHtml}
     <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
     ${p.on_hand > 0 ? `<button class="p-stock" onclick="editStock(${p.id})">المخزون: ${p.on_hand}</button>` : `<button class="p-stock" onclick="editStock(${p.id})">+ مخزون</button>`}
   </article>`;
+}
+
 }
 
 function renderTree() {
@@ -312,15 +324,17 @@ function renderBar() {
   $('nBar').style.display = N.length ? 'flex' : 'none';
   const dn = dirtyIds().length;
   const sel = N.filter(p => p.selected && net(p) > 0);
-  const total = sel.reduce((s, p) => s + (p.best ? p.best.price * net(p) : 0), 0);
+  const planQty = p => p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4);
+  const total = sel.reduce((s, p) => s + (p.best ? p.best.price * planQty(p) : 0), 0);
   $('nBar').classList.toggle('dirty', dn > 0);
   $('nSum').innerHTML = dn
     ? `✏️ <b>${dn}</b> تعديل غير محفوظ`
-    : `الأصناف المحددة: <b>${sel.length}</b> · الإجمالي التقديري: <b>${total.toFixed(2)} ر.س</b>`;
+    : `الأصناف المحددة: <b>${sel.length}</b> · تقدير السلة: <b>${total.toFixed(2)} ر.س</b>`;
   $('nAct').innerHTML = dn
     ? `<button class="btn ghost" style="padding:8px 12px;min-height:38px" onclick="loadNeeds()">إلغاء</button> <button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="saveNeeds()">💾 حفظ</button>`
     : `<button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="show('plan')">🛒 عرض الخطة</button>`;
 }
+
 
 const TK = 'mira_trip';
 let TRIP = { fuel: 0.9, km: {} };
