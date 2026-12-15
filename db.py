@@ -215,7 +215,7 @@ def init():
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
-       for idx, s in enumerate(STORES, 1):
+    for idx, s in enumerate(STORES, 1):
         c.execute("insert into stores(id, name) values(?,?) on conflict(id) do nothing", (idx, s))
     for d, kms in DISTRICTS.items():
         row = c.execute("select id from districts where name=?", (d,)).fetchone()
