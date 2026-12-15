@@ -667,7 +667,8 @@ class H(BaseHTTPRequestHandler):
                 b64 = (d.get("image_b64") or "").split(",")[-1]
                 mime = d.get("mime") or "image/jpeg"
                 if not b64: return self.send(400, {"error": "اختر صورة النشرة أولاً"})
-                prods = rows("SELECT id, name, brand, size, name_norm FROM products")                  prompt = "Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: raw_name, size, price (number), confidence (0 to 1), expires (YYYY-MM-DD or empty string)."
+                prods = rows("SELECT id, name, brand, size, name_norm FROM products")              
+                prompt = "Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: raw_name, size, price (number), confidence (0 to 1), expires (YYYY-MM-DD or empty string)."
                 payload = json.dumps({
                     "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}],
                     "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
