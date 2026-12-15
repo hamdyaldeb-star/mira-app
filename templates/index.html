@@ -619,6 +619,66 @@ window.liveSearch = function (v) {
     refreshImgAdminList();
   };
 
+  setTimeout(() => {
+    const adm = document.getElementById('adm');
+    const c = document.getElementById('imgProdSel') && document.getElementById('imgProdSel').closest('.card');
+    if (!adm || !c || document.getElementById('flyerCard')) return;
+    const fc = document.createElement('div');
+    fc.id = 'flyerCard'; fc.className = 'card';
+    fc.innerHTML = `<h4>📰 قارئ نشرات العروض الأسبوعية</h4>
+      <select id="flyerStore">${(document.getElementById('cStore') || {}).innerHTML || ''}</select>
+      <input type="file" id="flyerFile" accept="image/*" style="margin:6px 0">
+      <button type="button" class="btn" style="width:100%" onclick="scanFlyer()">🤖 تحليل النشرة واستخراج الأسعار</button>
+      <div id="flyerPreview" style="margin-top:10px"></div>`;
+    adm.insertBefore(fc, c);
+  }, 900);
+
+  window.FLYER_ITEMS = [];
+  window.scanFlyer = function() {
+    const f = document.getElementById('flyerFile').files[0];
+    if (!f) return toast('اختر صورة النشرة أولاً');
+    const rd = new FileReader();
+    rd.onload = async () => {
+      toast('جاري تحليل النشرة بالذكاء الاصطناعي...');
+      const r = await api('/api/admin/scan_flyer', {
+        method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_b64: rd.result, mime: f.type })
+      });
+      window.FLYER_ITEMS = r.items || [];
+      if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
+      const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
+      const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
+        <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
+          <td><input type="checkbox" id="fchk_${i}" ${it.product_id ? 'checked' : ''}></td>
+          <td><b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)} ${it.expires ? '· ينتهي ' + esc(it.expires) : ''}</span></td>
+          <td><select id="fpid_${i}" style="max-width:140px">${opts}</select></td>
+          <td><input type="number" step="0.01" id="fpr_${i}" value="${it.price}" style="width:72px"></td>
+        </tr>`).join('');
+      document.getElementById('flyerPreview').innerHTML = `
+        <table><tr><th>✓</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table>
+        <button type="button" class="btn" style="width:100%;margin-top:8px;background:#2e9e5b" onclick="applyFlyer()">💾 اعتماد الأسعار المحددة</button>`;
+      window.FLYER_ITEMS.forEach((it, i) => { if (it.product_id) document.getElementById('fpid_' + i).value = it.product_id; });
+    };
+    rd.readAsDataURL(f);
+  };
+
+  window.applyFlyer = async function() {
+    const sid = document.getElementById('flyerStore').value;
+    const items = [];
+    window.FLYER_ITEMS.forEach((_, i) => {
+      if (document.getElementById('fchk_' + i)?.checked) {
+        items.push({ product_id: document.getElementById('fpid_' + i).value, price: document.getElementById('fpr_' + i).value });
+      }
+    });
+    if (!items.length) return toast('حدد صنفاً واحداً على الأقل');
+    const r = await api('/api/admin/apply_flyer', {
+      method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ store_id: sid, items })
+    });
+    toast(`تم تحديث ${r.saved} سعر بنجاح ✅`);
+    document.getElementById('flyerPreview').innerHTML = '';
+    if (typeof boot === 'function') await boot();
+  };
 
   setTimeout(refreshImgAdminList, 800);
 })();
