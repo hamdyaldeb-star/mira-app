@@ -646,7 +646,7 @@ window.liveSearch = function (v) {
     if (!r || r.error) return toast('⚠️ ' + ((r && r.error) || 'فشل الاتصال بالخادم (تحقق من حجم الصورة)'));
 
       window.FLYER_ITEMS = r.items || [];
-      if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
+    if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
       const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
       const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
         <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
