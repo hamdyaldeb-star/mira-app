@@ -323,15 +323,20 @@ function renderBar() {
   const dn = dirtyIds().length;
   const sel = N.filter(p => p.selected && net(p) > 0);
   const planQty = p => p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4);
-  const total = sel.reduce((s, p) => s + (p.best ? p.best.price * planQty(p) : 0), 0);
+  const estimate = sel.reduce((s, p) => s + (p.best ? p.best.price * planQty(p) : 0), 0);
+  const exact = (typeof window.PLAN_TOTAL === 'number' && dn === 0) ? window.PLAN_TOTAL : null;
+  const shown = exact !== null ? exact : estimate;
+  const label = exact !== null ? 'إجمالي الخطة' : 'تقدير أولي';
+
   $('nBar').classList.toggle('dirty', dn > 0);
   $('nSum').innerHTML = dn
     ? `✏️ <b>${dn}</b> تعديل غير محفوظ`
-    : `الأصناف المحددة: <b>${sel.length}</b> · تقدير السلة: <b>${total.toFixed(2)} ر.س</b>`;
+    : `الأصناف: <b>${sel.length}</b> · ${label}: <b>${shown.toFixed(2)} ر.س</b>`;
   $('nAct').innerHTML = dn
     ? `<button class="btn ghost" style="padding:8px 12px;min-height:38px" onclick="loadNeeds()">إلغاء</button> <button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="saveNeeds()">💾 حفظ</button>`
     : `<button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="show('plan')">🛒 عرض الخطة</button>`;
 }
+
 
 
 const TK = 'mira_trip';
@@ -370,7 +375,9 @@ async function loadPlan() {
     $('planOut').innerHTML = '<div class="card">لا أصناف محددة.</div>';
     return;
   }
-  PLAN_DATA = r;
+   PLAN_DATA = r;
+  window.PLAN_TOTAL = (r.dual && r.dual.recommend_dual) ? r.dual.grand : (r.best_single ? r.best_single.grand : null);
+  renderBar();
   renderPlan();
 }
 
