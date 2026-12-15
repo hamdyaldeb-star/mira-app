@@ -643,6 +643,8 @@ window.liveSearch = function (v) {
         method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ image_b64: rd.result, mime: f.type })
       });
+    if (!r || r.error) return toast('⚠️ ' + ((r && r.error) || 'فشل الاتصال بالخادم (تحقق من حجم الصورة)'));
+
       window.FLYER_ITEMS = r.items || [];
       if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
       const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
