@@ -4,11 +4,6 @@
 <link rel="icon" href="/static/img/icon-192.png"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f3d2e"><link rel="apple-touch-icon" href="/static/img/icon-192.png">
 <style>
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>{{APP}}</title>
-<link rel="icon" href="/static/img/icon-192.png"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#f5f2eb"><link rel="apple-touch-icon" href="/static/img/icon-192.png">
-<link rel="preconnect" href="https://googleapis.com"><link rel="preconnect" href="https://gstatic.com" crossorigin>
-<link href="https://googleapis.com" rel="stylesheet">
-<style>
 :root{--g:#0f3d2e;--g2:#2e8555;--t:#12a3a0;--gold:#c9a24b;--bg:#f5f2eb;--nav:58px;--safe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:'Tajawal',Tahoma,sans-serif;background:var(--bg);color:#1c2b26;font-size:15px}
@@ -101,7 +96,6 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
 .bitem{padding:10px 0;border-bottom:1px solid #eef4f1}.bitem:last-child{border:0}
 .brow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:10px 0}.kpi div{background:#f3f8f6;padding:10px 6px;border-radius:10px}.kpi b{display:block;font-size:16px;color:var(--g)}
-</style>
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
@@ -131,7 +125,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1p
  <label><input type="checkbox" id="rcOk" onchange="$('rcGo').disabled=!this.checked"> حفظت الرمز في مكان آمن</label><p><button class="btn" id="rcGo" disabled onclick="rcDone()">متابعة</button></p></div></div>
 
 <div id="app">
-<header><img src="/static/img/logo.jpg" alt=""><div><h1>{{APP}}</h1><small>{{TAG}} · {{OWNER}}</small></div><span class="sp"></span><span id="hUser" class="small" style="color:#cfe"></span></header>
+<header>
+ <div class="brand-row"><h1>{{APP}}</h1><img src="/static/img/logo.jpg" alt="شعار"></div>
+ <small>{{TAG}}</small>
+ <span id="hUser"></span>
+</header>
 <main>
 <section class="sec" id="needs"><div class="card tools">
  <select id="nd" onchange="distChange()"></select><input id="nq" placeholder="🔍 ابحث عن صنف أو ماركة" oninput="renderTree()">
