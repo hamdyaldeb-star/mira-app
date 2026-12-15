@@ -233,7 +233,7 @@ function show(t){
  $('nBar').style.display=(t=='needs'&&N.length)?'flex':'none';
  if(t=='budget')loadBudget();if(t=='plan')loadPlan();window.scrollTo(0,0);
 }
-const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected'];
+const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected']; const find=id=>N.find(p=>p.id===id)||null;
 const dirtyIds=()=>N.filter(p=>ORIG[p.id]&&F.some(f=>p[f]!=ORIG[p.id][f])).map(p=>p.id);
 async function loadNeeds(){N=await api('/api/needs?district='+$('nd').value);ORIG={};N.forEach(p=>ORIG[p.id]={qty:p.qty,on_hand:p.on_hand,selected:p.selected});renderTree();renderBar();$('nBar').style.display='flex'}
 function distChange(){loadNeeds()}
