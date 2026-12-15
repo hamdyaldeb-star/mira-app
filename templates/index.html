@@ -102,6 +102,30 @@ header h1{color:#1b6b45}header small{color:#6f695d;opacity:1}header .sp{display:
 #nTree .p-stock{border:0;background:none;color:#8a8273;font-size:12px;min-height:30px;padding:4px 8px}
 .nbar{background:#fff!important;color:#1c2b26!important;border-top:1px solid #e5dfd3;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
 .nbar.dirty{background:#fff8eb!important}
+ /* ضبط الأبعاد والبطاقات لتطابق التصميم المرجعي */
+#needs .tools select#nd,#needs > p.small,#nTree .list-head,#nTree .p-more,#nTree .p-all{display:none!important}
+#needs{display:flex;flex-direction:column}
+#nTree{display:contents}
+#nTree .cat-strip{order:1;padding:6px 0 8px}
+#needs .tools{order:2;margin:0 0 8px}
+#nTree .prod-grid{order:3;gap:10px}
+#nTree .p-card{padding:10px!important;border-radius:18px!important;gap:3px!important;box-shadow:0 2px 10px rgba(28,43,38,.05)!important}
+#nTree .p-card .thumb,#nTree .p-card img{width:100%!important;height:110px!important;border-radius:14px!important;background:#f7f4ed!important;margin:0 0 6px!important;object-fit:contain!important}
+#nTree .p-check{top:14px!important;left:14px!important;right:auto!important;z-index:3}
+#nTree .p-check input{appearance:none;-webkit-appearance:none;width:22px!important;height:22px!important;border-radius:50%!important;border:1.5px solid #cfc8bb;background:#fff;margin:0;cursor:pointer;position:relative}
+#nTree .p-check input:checked{background:#1b6b45;border-color:#1b6b45}
+#nTree .p-check input:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:700;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#nTree .p-ribbon{top:10px!important;right:-26px!important;left:auto!important;transform:rotate(45deg)!important;background:#1b6b45!important;z-index:3}
+#nTree .p-title{font-size:15px!important;margin-top:2px}
+#nTree .p-sub{font-size:12px!important;color:#8a8273!important}
+#nTree .p-price{font-size:14px!important;margin:2px 0!important}
+#nTree .p-price small{display:none}
+#nTree .p-qty{width:100%;justify-content:space-between!important;padding:4px 10px 0!important}
+#nTree .p-qty button{width:30px!important;height:30px!important;font-size:16px!important}
+#nTree .p-stock{font-size:11px!important;min-height:22px!important;padding:0!important;margin-top:-2px}
+.nbar{padding:8px 12px!important;gap:8px!important;flex-wrap:nowrap!important}
+.nbar>div{font-size:12px!important;line-height:1.4;white-space:normal!important}
+.nbar .btn{border-radius:999px!important;padding:8px 16px!important;min-height:38px!important;white-space:nowrap!important}
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
