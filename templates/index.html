@@ -271,6 +271,7 @@ function cardHtml(p) {
        <div class="p-all">${prices.map(x => `<div><span>${esc(x.store)} ${x.offer ? '🔥' : ''}</span><b>${x.price} ر.س</b></div>`).join('')}</div>`
     : '';
   return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
+     ${b && b.offer ? '<span class="p-ribbon">عرض</span>' : ''}
     <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
     ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
     <div class="p-price">${b ? `<small style="color:#678">أقل سعر:</small> <b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
