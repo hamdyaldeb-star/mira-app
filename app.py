@@ -660,6 +660,69 @@ class H(BaseHTTPRequestHandler):
                       run("UPDATE products SET image_url='none' WHERE id=?", (r["id"],))
                rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
                return self.send(200, {"updated": updated, "remaining": rem})
+            if p == "/api/admin/scan_flyer":
+                if not self.admin(): return
+                key = os.environ.get("GEMINI_API_KEY", "").strip()
+                if not key: return self.send(400, {"error": "أضف GEMINI_API_KEY في إعدادات Render أولاً"})
+                b64 = (d.get("image_b64") or "").split(",")[-1]
+                mime = d.get("mime") or "image/jpeg"
+                if not b64: return self.send(400, {"error": "اختر صورة النشرة أولاً"})
+                prods = rows("SELECT id, name, brand, size, name_norm FROM products")
+                prompt = (
+                    "استخرج جميع المنتجات وأسعارها من صورة نشرة العروض السعودية هذه. "
+                    "أرجع JSON فقط كقائمة مصفوفة [{"raw_name":"اسم المنتج","size":"الحجم والوحدة","price":12.5,"confidence":0.95,"expires":"YYYY-MM-DD أو فارغ"}]. "
+                    "لا تكتب أي شرح خارج JSON."
+                )
+                payload = json.dumps({
+                    "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}],
+                    "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    f"https://googleapis.com{key}",
+                    data=payload, headers={"Content-Type": "application/json"}
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        raw = json.loads(resp.read().decode("utf-8"))
+                    txt = raw["candidates"][0]["content"]["parts"][0]["text"]
+                    extracted = json.loads(txt)
+                except Exception as ex:
+                    return self.send(502, {"error": f"تعذر تحليل الصورة: {ex}"})
+                results = []
+                for item in (extracted if isinstance(extracted, list) else []):
+                    rn = str(item.get("raw_name") or "").strip()
+                    sz = str(item.get("size") or "").strip()
+                    try: pr = round(float(item.get("price")), 2)
+                    except Exception: continue
+                    if pr <= 0: continue
+                    words = [w for w in db.norm_text(rn + " " + sz).split() if len(w) > 1]
+                    best_id, best_score = "", 0
+                    for prod in prods:
+                        pn = prod.get("name_norm") or db.norm_text(prod["name"])
+                        score = sum(1 for w in words if w in pn)
+                        if score > best_score:
+                            best_score, best_id = score, prod["id"]
+                    results.append({
+                        "raw_name": rn, "size": sz, "price": pr,
+                        "confidence": round(float(item.get("confidence") or 0.8), 2),
+                        "expires": str(item.get("expires") or ""),
+                        "product_id": best_id if best_score >= 1 else ""
+                    })
+                return self.send(200, {"items": results})
+            if p == "/api/admin/apply_flyer":
+                if not self.admin(): return
+                sid = int(d["store_id"])
+                saved = 0
+                for it in (d.get("items") or []):
+                    pid = it.get("product_id")
+                    if not pid: continue
+                    pr = round(float(it["price"]), 2)
+                    if pr <= 0: continue
+                    run("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,1,'flyer')
+                      on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer', updated_at=CURRENT_TIMESTAMP""",
+                        (int(pid), sid, pr))
+                    saved += 1
+                return self.send(200, {"saved": saved})
 
 
             if p == "/api/auth/forgot":
