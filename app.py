@@ -674,8 +674,7 @@ class H(BaseHTTPRequestHandler):
                     "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
                 }).encode("utf-8")
                 req = urllib.request.Request(
-                          "".join(["https://", "generativelanguage", ".", "googleapis", ".com", "/v1beta/models/gemini-2.5-flash:generateContent?key=", key]),
-
+                           "".join(["https://", "generativelanguage", ".", "googleapis", ".com", "/v1beta/models/gemini-2.0-flash:generateContent?key=", key]),
                     data=payload, headers={"Content-Type": "application/json"}
                 )
                 try:
