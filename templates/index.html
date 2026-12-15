@@ -322,16 +322,46 @@ function renderBar() {
     : `<button class="btn" style="background:#2e9e5b;padding:8px 14px;min-height:38px" onclick="show('plan')">🛒 عرض الخطة</button>`;
 }
 
-function resetTrip(){TRIP={fuel:0.9,km:{}};localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
-function kmSet(id,v){if(v==='')delete TRIP.km[id];else TRIP.km[id]=parseFloat(v);localStorage.setItem(TK,JSON.stringify(TRIP));loadPlan()}
-async function loadPlan(){
- $('fuel').value=TRIP.fuel;const km=Object.entries(TRIP.km).map(([k,v])=>k+':'+v).join(',');
- const r=await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
- $('kmBox').innerHTML=r.stores_km.map(s=>`<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id]??''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
- if(!r.count){$('planOut').innerHTML='<div class="card">لا أصناف محددة.</div>';return}
-   PLAN_DATA = r;
+const TK = 'mira_trip';
+let TRIP = { fuel: 0.9, km: {} };
+try {
+  const savedTrip = JSON.parse(localStorage.getItem(TK) || 'null');
+  if (savedTrip && typeof savedTrip === 'object') {
+    TRIP = { fuel: savedTrip.fuel ?? 0.9, km: savedTrip.km || {} };
+  }
+} catch (e) {}
+
+function saveTrip() {
+  TRIP.fuel = parseFloat($('fuel').value) || 0.9;
+  localStorage.setItem(TK, JSON.stringify(TRIP));
+}
+
+function resetTrip() {
+  TRIP = { fuel: 0.9, km: {} };
+  localStorage.setItem(TK, JSON.stringify(TRIP));
+  loadPlan();
+}
+
+function kmSet(id, v) {
+  if (v === '') delete TRIP.km[id];
+  else TRIP.km[id] = parseFloat(v);
+  localStorage.setItem(TK, JSON.stringify(TRIP));
+  loadPlan();
+}
+
+async function loadPlan() {
+  $('fuel').value = TRIP.fuel;
+  const km = Object.entries(TRIP.km).map(([k, v]) => k + ':' + v).join(',');
+  const r = await api(`/api/plan?district=${$('dist').value}&fuel=${TRIP.fuel}&km=${km}`);
+  $('kmBox').innerHTML = r.stores_km.map(s => `<label>${esc(s.store)} <input type="number" step="0.1" style="width:65px" value="${TRIP.km[s.store_id] ?? ''}" onchange="kmSet(${s.store_id},this.value)"></label>`).join(' ');
+  if (!r.count) {
+    $('planOut').innerHTML = '<div class="card">لا أصناف محددة.</div>';
+    return;
+  }
+  PLAN_DATA = r;
   renderPlan();
 }
+
 
 async function loadBudget(){
  const b=await api('/api/budget'),isO=ME.role==='owner';
