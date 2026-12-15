@@ -111,9 +111,24 @@ BUDGET_CATS = [
 ]
 
 STORES = ["بندة","الدانوب","العثيم","التميمي","لولو"]
-DISTRICTS = {"النسيم":[2.5,3.8,4.5,6.0,7.2],"الصفا":[1.8,4.2,3.0,5.5,6.1],"الروضة":[1.2,2.0,5.1,3.4,4.8],
-             "الحمراء":[2.9,1.5,4.0,2.8,3.5],"أبحر الشمالية":[6.5,5.0,8.2,7.4,9.0],"الشاطئ":[3.1,2.4,6.3,3.9,5.2]}
-
+DISTRICTS = {
+    "النسيم": [2.5, 3.8, 4.5, 6.0, 7.2], "الصفا": [1.8, 4.2, 3.0, 5.5, 6.1],
+    "الروضة": [1.2, 2.0, 5.1, 3.4, 4.8], "الحمراء": [2.9, 1.5, 4.0, 2.8, 3.5],
+    "أبحر الشمالية": [6.5, 5.0, 8.2, 7.4, 9.0], "أبحر الجنوبية": [5.2, 4.1, 7.0, 6.2, 7.8],
+    "الشاطئ": [3.1, 2.4, 6.3, 3.9, 5.2], "السلامة": [1.5, 2.2, 4.1, 3.6, 5.0],
+    "المروة": [2.0, 3.5, 2.4, 4.8, 4.2], "الفيصلية": [1.6, 2.8, 3.4, 4.2, 4.5],
+    "النعيم": [2.1, 1.9, 3.8, 3.5, 4.6], "المحمدية": [3.4, 2.6, 4.9, 4.1, 5.5],
+    "البساتين": [4.0, 3.1, 5.6, 4.7, 6.2], "المرجان": [4.8, 3.8, 6.5, 5.4, 7.0],
+    "النهضة": [2.7, 2.0, 4.5, 3.3, 4.9], "الزهراء": [2.3, 1.8, 4.3, 3.1, 4.7],
+    "الخالدية": [2.6, 1.7, 4.6, 3.0, 4.4], "العزيزية": [2.4, 3.6, 3.9, 5.2, 5.8],
+    "السامر": [3.5, 5.2, 2.8, 6.8, 5.4], "الأجاويد": [4.5, 7.2, 3.8, 8.5, 6.9],
+    "الحمدانية": [5.8, 6.9, 4.5, 8.2, 7.5], "طيبة": [6.4, 7.5, 5.1, 8.8, 8.1],
+    "الريان": [4.9, 6.1, 3.9, 7.4, 6.7], "المنار": [3.8, 5.4, 3.1, 6.6, 5.2],
+    "الواحة": [3.2, 4.8, 2.9, 6.1, 5.0], "السليمانية": [2.8, 4.4, 3.7, 5.8, 6.3],
+    "الجامعة": [3.1, 4.9, 4.2, 6.3, 6.8], "الفيحاء": [2.7, 4.3, 3.8, 5.7, 6.2],
+    "بني مالك": [2.5, 3.9, 3.6, 5.4, 6.0], "مشرفة": [2.2, 3.4, 3.5, 4.9, 5.5],
+    "الرويس": [3.3, 2.5, 4.8, 3.7, 4.6], "البلد": [4.2, 3.8, 5.5, 4.9, 5.1],
+}
 FR, SP, CF, BB, CN, SN = "الفواكه والخضار","البهارات والتوابل","القهوة والمشروبات الساخنة","مستلزمات الأطفال","معلبات وجاهزة","وجبات خفيفة"
 D, G, O, B, F, C, DR = "الألبان والأجبان","التموين والأرز","الزيوت والسمن","المخبوزات","الطازج واللحوم","المنظفات","المشروبات"
 
@@ -200,18 +215,18 @@ def init():
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
-    if c.execute("select count(*) as cnt from distances").fetchone()["cnt"] == 0:
-        c.execute("delete from distances")
-        c.execute("delete from districts")
-        c.execute("delete from stores")
-        for idx, s in enumerate(STORES, 1):
-            c.execute("insert into stores(id, name) values(?,?)", (idx, s))
-        for d, kms in DISTRICTS.items():
-            c.execute("insert into districts(name) values(?)", (d,))
-            did = c.lastrowid
-            for i, k in enumerate(kms):
-                c.execute("insert into distances(district_id, store_id, km) values(?,?,?)", (did, i + 1, k))
-        c.commit()
+       for idx, s in enumerate(STORES, 1):
+        c.execute("insert into stores(id, name) values(?,?) on conflict(id) do nothing", (idx, s))
+    for d, kms in DISTRICTS.items():
+        row = c.execute("select id from districts where name=?", (d,)).fetchone()
+        if row:
+            did = row["id"]
+        else:
+            did = c.execute("insert into districts(name) values(?)", (d,)).lastrowid
+        for i, k in enumerate(kms):
+            c.execute("insert into distances(district_id, store_id, km) values(?,?,?) on conflict(district_id, store_id) do nothing", (did, i + 1, k))
+    c.commit()
+
     ensure_catalog(c)
     sids = [r["id"] for r in c.execute("select id from stores order by id").fetchall()]
     for i in CATALOG:
