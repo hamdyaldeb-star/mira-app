@@ -619,10 +619,9 @@ window.liveSearch = function (v) {
     refreshImgAdminList();
   };
 
-  setTimeout(() => {
-    const adm = document.getElementById('adm');
+   setTimeout(() => {
     const c = document.getElementById('imgProdSel') && document.getElementById('imgProdSel').closest('.card');
-    if (!adm || !c || document.getElementById('flyerCard')) return;
+    if (!c || !c.parentNode || document.getElementById('flyerCard')) return;
     const fc = document.createElement('div');
     fc.id = 'flyerCard'; fc.className = 'card';
     fc.innerHTML = `<h4>📰 قارئ نشرات العروض الأسبوعية</h4>
@@ -630,8 +629,8 @@ window.liveSearch = function (v) {
       <input type="file" id="flyerFile" accept="image/*" style="margin:6px 0">
       <button type="button" class="btn" style="width:100%" onclick="scanFlyer()">🤖 تحليل النشرة واستخراج الأسعار</button>
       <div id="flyerPreview" style="margin-top:10px"></div>`;
-    adm.insertBefore(fc, c);
-  }, 900);
+    c.parentNode.insertBefore(fc, c);
+  }, 1000);
 
   window.FLYER_ITEMS = [];
   window.scanFlyer = function() {
