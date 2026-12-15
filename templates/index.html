@@ -311,15 +311,15 @@ function rowHtml(p){
     <td class="c-price" data-l="السعر">${b ? `<b>${b.price}</b> ر.س (${esc(b.store)})` : '-'}</td>
   </tr>`;
 }
-function touch(p){const n=$('n'+p.id);if(n){n.textContent=net(p);$('r'+p.id).classList.toggle('off',!p.selected)}renderBar()}
+function touch(p){const n=$('n'+p.id);if(n)n.textContent=net(p);const r=$('r'+p.id)||$('pc'+p.id);if(r)r.classList.toggle('off',!p.selected);renderBar()}
 function setF(id,f,v){const p=find(id);p[f]=Math.max(0,parseFloat(v)||0);const e=$((f=='qty'?'q':'h')+id);if(e)e.value=p[f];touch(p)}
 function bump(id,f,d){setF(id,f,find(id)[f]+d)}
 function setSel(id,v){const p=find(id);p.selected=v?1:0;touch(p)}
-function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);renderTree();renderBar()}
+function selAll(g,v){GR[g].forEach(i=>find(i).selected=v?1:0);window.PLAN_TOTAL=null;renderBar();toast('تم الحفظ ✓');loadPlan().catch(()=>{})}
 function openAll(o){document.querySelectorAll('#nTree details').forEach(d=>{d.open=o})}
 async function saveNeeds(){const ids=dirtyIds();if(!ids.length)return;await post('/api/needs_save',{changes:ids.map(i=>{const p=find(i);return{product_id:i,qty:p.qty,on_hand:p.on_hand,selected:p.selected}})});ids.forEach(i=>{const p=find(i);ORIG[i]={qty:p.qty,on_hand:p.on_hand,selected:p.selected}});renderBar();toast('تم الحفظ ✓')}
 function renderBar() {
-  $('nBar').style.display = N.length ? 'flex' : 'none';
+  $('nBar').style.display = (N.length && $('needs').classList.contains('on')) ? 'flex' : 'none';
   const dn = dirtyIds().length;
   const sel = N.filter(p => p.selected && net(p) > 0);
   const planQty = p => p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4);
