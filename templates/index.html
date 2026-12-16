@@ -123,7 +123,7 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
 <div id="auth"><div class="box">
- <img class="lg" src="/static/img/logo.jpg" alt="شعار"><h1>{{APP}}</h1><p class="tg">{{TAG}}</p>
+ <img class="lg" src="/static/img/logo1.png" alt="شعار"><h1>{{APP}}</h1><p class="tg">{{TAG}}</p>
  <div class="seg"><button id="sLogin" class="on" onclick="authMode('login')">تسجيل الدخول</button><button id="sReg" onclick="authMode('register')">حساب جديد</button></div>
  <form id="aForm" onsubmit="return doAuth(event)" autocomplete="on">
   <input id="aName" placeholder="الاسم" autocomplete="name" style="display:none">
@@ -148,7 +148,7 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
  <label><input type="checkbox" id="rcOk" onchange="$('rcGo').disabled=!this.checked"> حفظت الرمز في مكان آمن</label><p><button class="btn" id="rcGo" disabled onclick="rcDone()">متابعة</button></p></div></div>
 
 <div id="app">
-<header><div class="brand-row"><h1>{{APP}}</h1><img src="/static/img/logo.jpg" alt="شعار"></div><small>{{TAG}} · {{OWNER}}</small><span id="hUser"></span></header>
+<header><div class="brand-row"><h1>{{APP}}</h1><img src="/static/img/logo1.png" alt="شعار"></div><small>{{TAG}} · {{OWNER}}</small><span id="hUser"></span></header>
 <main>
 <section class="sec" id="needs"><div class="card tools">
  <select id="nd" onchange="distChange()"></select><input id="nq" placeholder="🔍 ابحث عن صنف أو ماركة" oninput="renderTree()">
