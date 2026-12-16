@@ -714,18 +714,25 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"items": results})
             if p == "/api/admin/apply_flyer":
                 if not self.admin(): return
-                sid = int(d["store_id"])
+                raw_sid = str(d.get("store_id") or "").strip()
+                if not raw_sid.isdigit():
+                    return self.send(400, {"error": "اختر المتجر من القائمة أولاً"})
+                sid = int(raw_sid)
                 saved = 0
                 for it in (d.get("items") or []):
-                    pid = it.get("product_id")
-                    if not pid: continue
-                    pr = round(float(it["price"]), 2)
+                    pid = str(it.get("product_id") or "").strip()
+                    if not pid.isdigit(): continue
+                    try:
+                        pr = round(float(it.get("price") or 0), 2)
+                    except Exception:
+                        continue
                     if pr <= 0: continue
                     run("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,1,'flyer')
                       on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer', updated_at=CURRENT_TIMESTAMP""",
                         (int(pid), sid, pr))
                     saved += 1
                 return self.send(200, {"saved": saved})
+
 
             if p == "/api/admin/scan_flyer":
                 if not self.admin(): return
