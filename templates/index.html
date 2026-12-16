@@ -207,6 +207,7 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
     <label style="display:flex;width:100%;justify-content:space-between;align-items:center;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>⬆ استعادة من ملف</span><input type="file" id="bk" accept=".json" style="display:none" onchange="restoreBackup()"><span style="color:#8a8273">‹</span></label>
     <button type="button" id="admBtn" onclick="show('admin')" style="display:none;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:var(--g2)"><span>⚙ لوحة الإدارة وقارئ النشرات</span><span style="color:#8a8273">‹</span></button>
     <button type="button" onclick="logout()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 0;cursor:pointer;font-weight:700;color:#b3392c"><span>🚪 تسجيل الخروج</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="deleteAccount()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-top:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-size:12px;color:#8a8273"><span>🗑️ حذف حسابي وبياناتي نهائياً</span><span>‹</span></button>
   </div>
 </section>
 <section class="sec" id="admin">
@@ -257,6 +258,16 @@ async function rcDone(){$('rcModal').style.display='none';if($('app').style.disp
 async function newRecovery(){const p=prompt('كلمة المرور:');if(!p)return;try{const r=await post('/api/auth/recovery_new',{password:p});showRC(r.recovery)}catch(e){alert(e.message)}}
 function showAuth(){$('auth').style.display='flex';$('app').style.display='none'}
 async function logout(){await post('/api/auth/logout',{}).catch(()=>{});N=[];ORIG={};showAuth()}
+async function deleteAccount(){
+  if(!confirm('تنبيه نهائي: سيتم حذف حسابك وبياناتك الشخصية نهائياً ولا يمكن التراجع. هل أنت متأكد؟')) return;
+  try{
+    const resp = await fetch('/api/auth/delete_account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const r = await resp.json();
+    if(r.error) return toast('⚠️ ' + r.error);
+    toast('تم حذف حسابك وبياناتك بنجاح');
+    location.reload();
+  }catch(e){ toast('⚠️ تعذر إتمام الطلب'); }
+}
 async function boot(){
  try{ME=await api('/api/auth/me')}catch(e){return showAuth()}
  META=META||await api('/api/meta');$('auth').style.display='none';$('app').style.display='block';
