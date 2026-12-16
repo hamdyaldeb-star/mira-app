@@ -119,6 +119,10 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
 .plan-items{border-top:1px solid #ebe6dc;margin-top:12px;padding-top:10px}
 .plan-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #ebe6dc;font-size:13px}
 .plan-item:last-child{border:0}
+ #nTree .p-store{font-size:10.5px!important;font-weight:700!important;color:#137333!important;background:#e6f4ea!important;padding:2px 8px!important;border-radius:999px!important;margin:2px 0!important}
+#nTree .p-title{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;min-height:34px!important}
+input,select{font-size:16px!important}
+
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
@@ -273,7 +277,8 @@ async function newRecovery(){const p=prompt('كلمة المرور:');if(!p)retu
 function showAuth(){$('auth').style.display='flex';$('app').style.display='none'}
 async function logout(){await post('/api/auth/logout',{}).catch(()=>{});N=[];ORIG={};showAuth()}
 async function deleteAccount(){
-  if(!confirm('تنبيه نهائي: سيتم حذف حسابك وبياناتك الشخصية نهائياً ولا يمكن التراجع. هل أنت متأكد؟')) return;
+    const okTxt = prompt('تنبيه نهائي: سيتم حذف حسابك وبياناتك الشخصية نهائياً ولا يمكن التراجع.\nللتأكيد اكتب كلمة: حذف');
+  if((okTxt || '').trim() !== 'حذف') return toast('تم إلغاء الحذف');
   try{
     const resp = await fetch('/api/auth/delete_account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const r = await resp.json();
