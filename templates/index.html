@@ -528,7 +528,7 @@ function renderPlan(mode){
 async function finishSingle(sid){
   const items = N.filter(p => p.selected && net(p) > 0 && p.best).map(p => {
     const pr = (p.prices || []).find(x => x.store_id === sid) || p.best;
-    return { product_id: p.id, store_id: sid, qty: net(p), unit_price: pr.price };
+    return { product_id: p.id, store_id: sid, qty: (p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4)), unit_price: pr.price };
   });
   await sendCheckout(items);
 }
