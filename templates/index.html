@@ -112,6 +112,13 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
 #budget .kpi div{background:#f7f4ed;border-radius:14px;border:1px solid #ebe6dc}
 #budget .bar{height:8px;background:#ebe6dc;border-radius:999px}
 #budget .bar i{background:var(--g2)}
+ /* شاشة الخطة: شارة الأوفر وتفاصيل الأصناف */
+#plan .seg{background:#ebe6dc;border-radius:999px;padding:4px}
+#plan .seg button{border-radius:999px;font-weight:700;padding:8px 10px;font-size:13px}
+.plan-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13.5px}
+.plan-items{border-top:1px solid #ebe6dc;margin-top:12px;padding-top:10px}
+.plan-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #ebe6dc;font-size:13px}
+.plan-item:last-child{border:0}
 </style></head><body>
 <noscript><div style="padding:24px;text-align:center;background:#fff;margin:20px;border-radius:12px">⚠️ يتطلب تطبيق <b>مِيرة</b> تفعيل JavaScript في المتصفح ليعمل بشكل صحيح.</div></noscript>
 
@@ -454,12 +461,22 @@ function renderPlan(mode){
     <button class="${PLAN_MODE=='single'?'on':''}" onclick="renderPlan('single')">🏬 متجر واحد</button>
   </div>`;
   let body = '';
-  if(PLAN_MODE === 'single' || (PLAN_MODE === 'best' && (!d || !d.recommend_dual))){
-    body = `<div class="card best"><h3>🏬 ${esc(bs.store)} (متجر واحد)</h3>
-      <p>الأصناف: <b>${bs.items_total} ر.س</b> + المشوار (${bs.km} كم): <b>${bs.trip} ر.س</b></p>
-      <p class="net">الإجمالي: ${bs.grand} ر.س</p>
+    if(PLAN_MODE === 'single' || (PLAN_MODE === 'best' && (!d || !d.recommend_dual))){
+    const sItems = (Array.isArray(bs.items) && bs.items.length) ? bs.items : N.filter(p => p.selected && net(p) > 0 && p.best).map(p => {
+      const pr = (p.prices || []).find(x => x.store_id === bs.store_id) || p.best;
+      const q = p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4);
+      return { name: (p.item || p.name) + (p.size ? ' ' + p.size : ''), qty: q, price: pr.price };
+    });
+    const listHtml = sItems.map(it => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0ece3;font-size:13px"><span>${esc(it.name)}</span><b dir="ltr" style="color:#4a453b">${it.qty} × ${Number(it.price).toFixed(2)}</b></div>`).join('');
+    body = `<div class="card best">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">🏬 ${esc(bs.store)}</h3><span class="tag green">الأوفر</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span>الأصناف</span><b>${bs.items_total} ر.س</b></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span>المشوار (${bs.km} كم)</span><b>${bs.trip} ر.س</b></div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;margin:6px 0;border-top:1px solid #ebe6dc;font-size:16px"><b>الإجمالي</b><b style="color:var(--g2)">${bs.grand} ر.س</b></div>
       <button class="btn" style="width:100%" onclick="finishSingle(${bs.store_id})">✅ تم الشراء من ${esc(bs.store)}</button>
+      <div style="margin-top:14px"><b style="font-size:14px;display:block;margin-bottom:4px">تفاصيل الأصناف</b>${listHtml}</div>
     </div>`;
+
   } else if(d){
     body = `<div class="card best"><h3>🏪 خطة المتجرين</h3><p class="small">${esc(d.verdict)}</p>
       <p class="net">الإجمالي شامل المشوارين: ${d.grand} ر.س</p>` +
