@@ -204,7 +204,8 @@ def plan(hid, district_id, fuel=None, km_over=None):
                 cand = [(price(it["id"], s), s) for s in (a_, b_) if price(it["id"], s) is not None]
                 if not cand: miss.append(it["name"]); continue
                 pr, s = min(cand); tot += pr * it["qty"]
-                assign[s].append({"name": it["name"], "qty": it["qty"], "price": pr, "line": round(pr * it["qty"], 2)})
+                assign[s].append({"product_id": it["id"], "name": it["name"], "qty": it["qty"], "price": pr, "line": round(pr * it["qty"], 2)})
+
             t = round(tot + trip[a_] + trip[b_], 2)
             key = (len(miss), t)
             if dual is None or key < dual["key"]:
