@@ -135,7 +135,7 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
  <label><input type="checkbox" id="rcOk" onchange="$('rcGo').disabled=!this.checked"> حفظت الرمز في مكان آمن</label><p><button class="btn" id="rcGo" disabled onclick="rcDone()">متابعة</button></p></div></div>
 
 <div id="app">
-<header><img src="/static/img/logo.jpg" alt=""><div><h1>{{APP}}</h1><small>{{TAG}} · {{OWNER}}</small></div><span class="sp"></span><span id="hUser" class="small" style="color:#cfe"></span></header>
+<header><div class="brand-row"><h1>{{APP}}</h1><img src="/static/img/logo.jpg" alt="شعار"></div><small>{{TAG}} · {{OWNER}}</small><span id="hUser"></span></header>
 <main>
 <section class="sec" id="needs"><div class="card tools">
  <select id="nd" onchange="distChange()"></select><input id="nq" placeholder="🔍 ابحث عن صنف أو ماركة" oninput="renderTree()">
