@@ -207,6 +207,7 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
     <label style="display:flex;width:100%;justify-content:space-between;align-items:center;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>⬆ استعادة من ملف</span><input type="file" id="bk" accept=".json" style="display:none" onchange="restoreBackup()"><span style="color:#8a8273">‹</span></label>
     <button type="button" id="admBtn" onclick="show('admin')" style="display:none;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:var(--g2)"><span>⚙ لوحة الإدارة وقارئ النشرات</span><span style="color:#8a8273">‹</span></button>
     <button type="button" onclick="logout()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 0;cursor:pointer;font-weight:700;color:#b3392c"><span>🚪 تسجيل الخروج</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="$('privModal').style.display='flex'" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>📜 سياسة الخصوصية وشروط الاستخدام</span><span style="color:#8a8273">‹</span></button>
     <button type="button" onclick="deleteAccount()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-top:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-size:12px;color:#8a8273"><span>🗑️ حذف حسابي وبياناتي نهائياً</span><span>‹</span></button>
   </div>
 </section>
@@ -219,6 +220,19 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
  <div class="card"><h4>الأسعار</h4><div id="prs"></div></div>
 </section>
 </main>
+ <div id="privModal" style="display:none;position:fixed;inset:0;background:#0006;z-index:60;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)this.style.display='none'">
+  <div class="card" style="max-width:440px;width:100%;max-height:80vh;overflow:auto;line-height:1.7">
+    <h3 style="margin-top:0;color:var(--g2)">📜 سياسة الخصوصية (PDPL)</h3>
+    <p class="small">نلتزم في <b>مِيرة</b> بحماية خصوصيتك وفق نظام حماية البيانات الشخصية في المملكة العربية السعودية:</p>
+    <ul class="small" style="padding-right:18px">
+      <li>نجمع الاسم والبريد الإلكتروني وبيانات قائمة المقاضي والميزانية فقط لتشغيل الخدمة ومشاركتها مع أفراد أسرتك عبر رمز الأسرة.</li>
+      <li>لا نبيع أو نشارك بياناتك الشخصية مع أي طرف ثالث لأغراض إعلانية.</li>
+      <li>يحق لك تصدير نسخة من بياناتك أو حذف حسابك وبياناتك نهائياً في أي وقت من صفحة <b>حسابي</b>.</li>
+    </ul>
+    <button type="button" class="btn" style="width:100%" onclick="$('privModal').style.display='none'">فهمت ذلك ✓</button>
+  </div>
+</div>
+
 <div id="nBar" class="nbar"><div id="nSum"></div><span id="nAct"></span></div>
 <div id="nList" class="ndrawer"></div>
 <nav id="nav"></nav></div><div id="toast"></div>
