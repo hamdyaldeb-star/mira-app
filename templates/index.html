@@ -316,7 +316,7 @@ function renderTree() {
     (!qn || ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.brand || '')).toLowerCase().includes(qn)) &&
     (!oo || (p.best && p.best.offer))
   );
-  const tabs = [`<button class="${CUR_CAT === 'all' ? 'on' : ''}" onclick="setCat('all')">الكل (${N.length})</button>`, ...cats.map(c => `<button class="${CUR_CAT === c ? 'on' : ''}" onclick="setCat('${esc(c)}')">${esc(c)} (${N.filter(p => p.category === c).length})</button>`)].join('');
+    const tabs = [`<button class="${CUR_CAT === 'all' ? 'on' : ''}" onclick="setCat('all')">الكل (${N.length})</button>`, ...cats.map(c => `<button class="${CUR_CAT === c ? 'on' : ''}" onclick="setCat('${esc(c)}')">${(typeof CAT_ICON !== 'undefined' && CAT_ICON[c]) || ''} ${esc(c)} (${N.filter(p => p.category === c).length})</button>`)].join('');
   const head = `<div class="list-head"><span>${items.length} صنف</span><span><button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(true)">تحديد المعروض</button> <button class="btn ghost" style="padding:5px 10px;min-height:32px" onclick="selectVisible(false)">إلغاء</button></span></div>`;
   $('nTree').innerHTML = `<div class="cat-strip">${tabs}</div>${head}${items.length ? `<div class="prod-grid">${items.map(cardHtml).join('')}</div>` : '<div class="card">لا توجد أصناف مطابقة.</div>'}`;
 }
