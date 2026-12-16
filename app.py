@@ -906,7 +906,7 @@ class H(BaseHTTPRequestHandler):
 
 def main():
     db.init()
-        for kw in ("طماطم", "خيار", "موز"):
+    for kw in ("طماطم", "خيار", "موز"):
         run("update products set category='الخضار والفواكه' where name like ? and category!='الخضار والفواكه'", (f"%{kw}%",))
 
     if config.PRODUCTION and config.ADMIN_KEY == "change-me-now": raise SystemExit("غيّر MIRA_ADMIN_KEY قبل التشغيل في وضع الإنتاج")
