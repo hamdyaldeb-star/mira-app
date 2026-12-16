@@ -492,7 +492,10 @@ function renderPlan(mode){
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span>الأصناف</span><b>${bs.items_total} ر.س</b></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span>المشوار (${bs.km} كم)</span><b>${bs.trip} ر.س</b></div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;margin:6px 0;border-top:1px solid #ebe6dc;font-size:16px"><b>الإجمالي</b><b style="color:var(--g2)">${bs.grand} ر.س</b></div>
-      <button class="btn" style="width:100%" onclick="finishSingle(${bs.store_id})">✅ تم الشراء من ${esc(bs.store)}</button>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn" style="flex:2" onclick="finishSingle(${bs.store_id})">✅ تم الشراء من ${esc(bs.store)}</button>
+        <button type="button" class="btn ghost" style="flex:1;padding:8px 10px" onclick="sharePlanWa(${bs.store_id})">📤 واتساب</button>
+      </div>
       <div style="margin-top:14px"><b style="font-size:14px;display:block;margin-bottom:4px">تفاصيل الأصناف</b>${listHtml}</div>
     </div>`;
 
@@ -514,6 +517,18 @@ async function finishSingle(sid){
     return { product_id: p.id, store_id: sid, qty: net(p), unit_price: pr.price };
   });
   await sendCheckout(items);
+}
+function sharePlanWa(sid){
+  const bs = (typeof PLAN_DATA !== 'undefined' && PLAN_DATA && PLAN_DATA.best_single) || {};
+  const sItems = (Array.isArray(bs.items) && bs.items.length) ? bs.items : N.filter(p => p.selected && net(p) > 0 && p.best).map(p => {
+    const pr = (p.prices || []).find(x => x.store_id === sid) || p.best;
+    const q = p.kind === 'monthly' ? net(p) : Math.ceil(net(p) / 4);
+    return { name: (p.item || p.name) + (p.size ? ' ' + p.size : ''), qty: q, price: pr.price };
+  });
+  if(!sItems.length) return toast('لا توجد أصناف للمشاركة');
+  const lines = sItems.map((it, i) => `${i+1}. ${it.name} (${it.qty} × ${Number(it.price).toFixed(2)} ر.س)`);
+  const msg = `🛒 قائمة مقاضي مِيرة — ${bs.store || ''}\n` + lines.join('\n') + `\n\n💰 الإجمالي: ${bs.grand || ''} ر.س`;
+  window.open('https://whatsapp.com' + encodeURIComponent(msg), '_blank');
 }
 
 async function finishDual(idx){
