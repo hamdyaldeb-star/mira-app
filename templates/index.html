@@ -189,19 +189,25 @@ header small{display:block!important;font-size:12px!important;color:#555047!impo
 </section>
 
 <section class="sec" id="acct">
- <div class="card"><h3 id="mName"></h3><p class="small" id="mMail"></p>
-      <p>رمز الأسرة: <b id="mCode"></b> <button class="btn ghost" onclick="copyCode()">نسخ</button> <button id="rotBtn" class="btn ghost" onclick="rotateCode()" style="display:none">🔄 رمز جديد</button></p>
-  <div id="mMem"></div><button class="btn red" onclick="logout()">خروج</button>
- </div>
- <div class="card"><h3>💾 النسخ الاحتياطي</h3>
-  <button class="btn" onclick="dlBackup()">⬇️ تنزيل</button>
-  <input type="file" id="bk" accept=".json"><button class="btn alt" onclick="restoreBackup()">⬆️ استعادة</button>
- </div>
- <div class="card">
-  <button class="btn ghost" onclick="newRecovery()">🔐 رمز استعادة جديد</button>
-  <button class="btn ghost" onclick="show('comm')">🤝 ساهم بسعر</button>
-  <button id="admBtn" class="btn ghost" onclick="show('admin')" style="display:none">⚙ الإدارة</button>
- </div>
+  <div class="card" style="text-align:center;padding:20px 14px">
+    <div id="mAv" style="width:54px;height:54px;border-radius:50%;background:var(--g2);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 8px">م</div>
+    <h3 id="mName" style="margin:0 0 2px"></h3>
+    <p class="small" id="mMail" style="margin:0 0 10px"></p>
+    <div id="mMem" class="small" style="margin-bottom:12px"></div>
+    <div style="display:inline-flex;align-items:center;gap:8px;background:#f7f4ed;padding:6px 14px;border-radius:999px;border:1px solid #e5dfd3">
+      <b id="mCode" dir="ltr" style="letter-spacing:1px;color:var(--g2)"></b>
+      <button type="button" class="btn ghost" style="padding:4px 10px;min-height:28px;font-size:12px" onclick="copyCode()">📋 نسخ</button>
+    </div>
+  </div>
+  <div class="card" style="padding:4px 14px">
+    <button type="button" id="rotBtn" onclick="rotateCode()" style="display:none;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>🔄 توليد رمز أسرة جديد</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="newRecovery()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>🔐 رمز استعادة جديد</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="show('comm')" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>🤝 ساهم بسعر جديد</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="dlBackup()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>💾 تنزيل نسخة احتياطية</span><span style="color:#8a8273">‹</span></button>
+    <label style="display:flex;width:100%;justify-content:space-between;align-items:center;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:#1c2b26"><span>⬆ استعادة من ملف</span><input type="file" id="bk" accept=".json" style="display:none" onchange="restoreBackup()"><span style="color:#8a8273">‹</span></label>
+    <button type="button" id="admBtn" onclick="show('admin')" style="display:none;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-bottom:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-weight:700;color:var(--g2)"><span>⚙ لوحة الإدارة وقارئ النشرات</span><span style="color:#8a8273">‹</span></button>
+    <button type="button" onclick="logout()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 0;cursor:pointer;font-weight:700;color:#b3392c"><span>🚪 تسجيل الخروج</span><span style="color:#8a8273">‹</span></button>
+  </div>
 </section>
 <section class="sec" id="admin">
  <div class="card"><h3>الإدارة</h3><input id="key" type="password" placeholder="مفتاح المدير">
@@ -256,8 +262,10 @@ async function boot(){
  META=META||await api('/api/meta');$('auth').style.display='none';$('app').style.display='block';
  $('hUser').textContent='👤 '+ME.name;$('mName').textContent=ME.name;$('mMail').textContent=ME.email;$('mCode').textContent=ME.household.invite_code;
   const isOwner = ME.role === 'owner';
-  if ($('rotBtn')) $('rotBtn').style.display = isOwner ? 'inline-block' : 'none';
-  if ($('admBtn')) $('admBtn').style.display = isOwner ? 'inline-block' : 'none';
+  if ($('mAv') && ME.name) $('mAv').textContent = ME.name.trim()[0];
+  if ($('rotBtn')) $('rotBtn').style.display = isOwner ? 'flex' : 'none';
+  if ($('admBtn')) $('admBtn').style.display = isOwner ? 'flex' : 'none';
+
  $('mMem').innerHTML='<b>الأسرة:</b> '+ME.members.map(esc).join('، ');
  $('pWho').innerHTML=ME.members.map(m=>`<option>${esc(m)}</option>`).join('');$('pWho').value=ME.name;
  ['dist','nd'].forEach(i=>$(i).innerHTML=opts(META.districts));
