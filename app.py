@@ -818,6 +818,24 @@ class H(BaseHTTPRequestHandler):
             us = self.user()
             if not us: return
             h = us["household_id"]
+                if p == "/api/auth/delete_account":
+                if (us.get("email") or "").lower() == "demo@misbartuwaiq.sa":
+                    return self.send(400, {"error": "لا يمكن حذف الحساب التجريبي العام"})
+                run("delete from sessions where user_id=?", (us["id"],))
+                run("delete from users where id=?", (us["id"],))
+                rem_users = rows("select count(*) c from users where household_id=?", (h,))[0]["c"]
+                if rem_users == 0:
+                    for tbl in ("needs", "budget_items", "household_budgets", "purchases"):
+                        try:
+                            run(f"delete from {tbl} where household_id=?", (h,))
+                        except Exception:
+                            pass
+                    try:
+                        run("delete from households where id=?", (h,))
+                    except Exception:
+                        pass
+                return self.send(200, {"ok": True}, cookie="")
+
             if p == "/api/auth/recovery_new":
                 if limited("rc" + ip, 5): return self.send(429, {"error": "محاولات كثيرة، انتظر دقيقة"})
                 r = rows("select * from users where id=?", (us["id"],))[0]
