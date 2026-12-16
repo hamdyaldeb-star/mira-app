@@ -301,10 +301,14 @@ def do_checkout(hid, who, items):
     m = month_now()
     try:
         for it in items:
-            pid, qty, pr = int(it["product_id"]), float(it["qty"]), float(it["unit_price"])
-            if pid <= 0 or qty <= 0 or pr < 0: continue
+            pid, qty = int(it["product_id"]), float(it["qty"])
+            sid = it.get("store_id")
+            srv_p = price(pid, int(sid)) if sid is not None else None
+            pr = float(srv_p) if srv_p is not None else float(it.get("unit_price") or 0)
+            if pid <= 0 or qty <= 0 or pr <= 0 or pr >= 5000: continue
             line = round(qty * pr, 2)
             total += line
+
             c.execute("INSERT INTO purchases(household_id,month,who,store_id,amount,note) VALUES(?,?,?,?,?,?)",
                       (hid, m, who, it.get("store_id"), line, "شراء من الخطة"))
             c.execute("UPDATE household_needs SET on_hand = on_hand + ? WHERE household_id=? AND product_id=?",
