@@ -818,7 +818,7 @@ class H(BaseHTTPRequestHandler):
             us = self.user()
             if not us: return
             h = us["household_id"]
-                if p == "/api/auth/delete_account":
+            if p == "/api/auth/delete_account":
                 if (us.get("email") or "").lower() == "demo@misbartuwaiq.sa":
                     return self.send(400, {"error": "لا يمكن حذف الحساب التجريبي العام"})
                 run("delete from sessions where user_id=?", (us["id"],))
