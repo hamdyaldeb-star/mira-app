@@ -300,16 +300,19 @@ async function boot(){
   $('nav').innerHTML=[['needs','الاحتياجات'],['plan','الخطة'],['budget','الميزانية'],['acct','حسابي']].map(t=>`<button data-t="${t[0]}" onclick="show('${t[0]}')">${ICONS[t[0]]}<span>${t[1]}</span></button>`).join('');
  show('needs');await loadNeeds();
 }
-function show(t){
- document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==t));
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
- $('nBar').style.display=(t=='needs'&&N.length)?'flex':'none';
- if(t=='budget')loadBudget();if(t=='plan')loadPlan();window.scrollTo(0,0);
+async function show(t){
+  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===t));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('nBar').style.display=(t==='needs'&&N.length)?'flex':'none';
+  if(t==='plan'){ try{ await saveNeeds(); }catch(e){} await loadPlan(); }
+  if(t==='budget') loadBudget();
+  window.scrollTo(0,0);
 }
-const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected']; const find=id=>N.find(p=>p.id===id)||null;
-const dirtyIds=()=>N.filter(p=>ORIG[p.id]&&F.some(f=>p[f]!=ORIG[p.id][f])).map(p=>p.id);
-async function loadNeeds(){N=await api('/api/needs?district='+$('nd').value);ORIG={};N.forEach(p=>ORIG[p.id]={qty:p.qty,on_hand:p.on_hand,selected:p.selected});renderTree();renderBar();$('nBar').style.display='flex'}
-function distChange(){loadNeeds()}
+const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected'];const find=id=>N.find(p=>p.id===id)||null;
+const dirtyIds=()=>N.filter(p=>ORIG[p.id]&&F.some(f=>p[f]!==ORIG[p.id][f])).map(p=>p.id);
+async function loadNeeds(){N=await api('/api/needs?district='+$('nd').value);ORIG={};N.forEach(p=>ORIG[p.id]={qty:p.qty,on_hand:p.on_hand,selected:p.selected});renderTree();renderBar();}
+function distChange(){ if($('dist') && $('nd')) $('dist').value = $('nd').value; loadNeeds(); }
+
 let CUR_CAT = 'all';
 
 function setCat(c) { CUR_CAT = c; renderTree(); }
@@ -555,13 +558,19 @@ async function finishDual(idx){
   await sendCheckout(items);
 }
 
+let CHK = false;
 async function sendCheckout(items){
-  if(!items.length) return;
+  if(CHK) return;
+  if(!items.length){ toast('لا أصناف قابلة للتسجيل'); return; }
+  const sum = items.reduce((s,i)=>s+i.qty*i.unit_price,0);
+  if(!confirm(`تسجيل ${items.length} صنف بقيمة ${sum.toFixed(2)} ر.س؟`)) return;
+  CHK = true;
   try{
-    const r = await post('/api/checkout', { items });
-    toast(`تم تسجيل ${r.total} ر.س — المتبقي ${r.remaining} ر.س`);
-    await loadNeeds(); loadPlan();
+    const r = await post('/api/checkout',{items});
+    toast(`تم تسجيل ${r.total} ر.س - المتبقي ${r.remaining} ر.س`);
+    await loadNeeds(); await loadPlan();
   }catch(e){ alert(e.message); }
+  finally{ CHK = false; }
 }
 
 async function rotateCode(){
