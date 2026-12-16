@@ -433,7 +433,7 @@ async function loadBudget(){
   const cls=it.over?'over':(it.warn80?'warn':'');
   return `<div class="bitem"><div class="brow"><b>${esc(it.category)}</b>${inp}</div><div class="small">صُرف: ${it.spent} · متبقي: <b>${it.remaining}</b> ${st}</div><div class="bar ${cls}"><i style="width:${Math.min(100,it.pct)}%"></i></div></div>`;
  }).join('');
- $('bOut').innerHTML='<h4>آخر المشتريات</h4><table>'+b.recent.map(r=>`<tr><td>${esc(r.who)}</td><td>${esc(r.category||'أخرى')}</td><td>${r.amount}</td><td>${esc(r.note)}</td></tr>`).join('')+'</table>';
+ $('bOut').innerHTML='<h4 style="margin:0 0 8px">آخر المشتريات</h4>'+(b.recent.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f0ece3"><span><b>${esc(r.who)}</b> · <span class="small">${esc(r.category||'أخرى')}</span>${r.note?` <span class="small">(${esc(r.note)})</span>`:''}</span><b style="color:var(--g2)">${r.amount} ر.س</b></div>`).join('')||'<p class="small">لا توجد مشتريات مسجلة بعد.</p>');
 }
 async function saveBudgetItems(){const items={};document.querySelectorAll('.bcat').forEach(e=>items[e.dataset.cat]=parseFloat(e.value)||0);try{await post('/api/budget',{items});toast('تم الحفظ ✓');loadBudget()}catch(e){alert(e.message)}}
 async function copyPrevBudget(){if(!confirm('نسخ ميزانية الشهر الماضي؟'))return;try{const r=await post('/api/budget_copy',{});toast('تم النسخ من '+r.copied_from);loadBudget()}catch(e){alert(e.message)}}
