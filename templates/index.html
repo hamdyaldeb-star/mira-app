@@ -155,7 +155,7 @@ input,select{font-size:16px!important}
 <header><div class="brand-row"><h1>{{APP}}</h1><img src="/static/img/logo1.png" alt="شعار"></div><small>{{TAG}} · {{OWNER}}</small><span id="hUser"></span></header>
 <main>
 <section class="sec" id="needs"><div class="card tools">
- <select id="nd" onchange="distChange()"></select><input id="nq" placeholder="🔍 ابحث عن صنف أو ماركة" oninput="renderTree()">
+ oninput="clearTimeout(window._qt);window._qt=setTimeout(renderTree,150)"
  <label><input type="checkbox" id="no" onchange="renderTree()"> عروض فقط</label>
  </div>
  <p class="small">الأسعار تجريبية حتى تُحدَّث. تعديلاتك لا تُحفظ إلا بعد الضغط على «حفظ»، و«إلغاء» يعيدها كما كانت.</p>
@@ -483,7 +483,7 @@ async function addPurchase(){try{await post('/api/purchase',{who:$('pWho').value
 async function submitPrice(){try{const r=await post('/api/submit',{product_id:+$('cProd').value,store_id:+$('cStore').value,price:$('cPrice').value});$('cMsg').textContent=r.msg;$('cPrice').value=''}catch(e){$('cMsg').textContent=e.message}}
 async function copyCode(){try{await navigator.clipboard.writeText($('mCode').textContent);toast('تم النسخ ✓')}catch(e){}}
 async function dlBackup(){const r=await fetch('/api/backup');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='mira-backup.json';a.click()}
-async function restoreBackup(){const f=$('bk').files[0];if(!f)return;try{await post('/api/restore',JSON.parse(await f.text()));toast('تمت الاستعادة ✓');loadNeeds()}catch(e){alert(e.message)}}
+async function restoreBackup(){const f=$('bk').files[0];if(!f)return;if(!confirm('سيتم استبدال بيانات الأسرة الحالية بمحتوى ملف النسخة الاحتياطية. هل تريد المتابعة؟')){$('bk').value='';return;}try{await post('/api/restore',JSON.parse(await f.text()));toast('تمت الاستعادة ✓');loadNeeds()}catch(e){alert(e.message)}finally{$('bk').value=''}}
 const H=()=>({'X-Admin-Key':$('key').value});
 async function loadAdmin(){try{const s=await api('/api/admin/submissions',{headers:H()});$('subs').innerHTML=s.map(x=>`<div>${esc(x.product)}: ${x.price} <button class="btn" onclick="rev(${x.id},true)">قبول</button></div>`).join('')||'لا يوجد'}catch(e){$('aMsg').textContent=e.message}}
 async function rev(id,a){await api('/api/admin/review',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({id,approve:a})});loadAdmin()}
