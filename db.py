@@ -21,7 +21,7 @@ class Wrap:
             q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
             ql = q.lstrip().lower()
             is_ins = ql.startswith("insert")
-            needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products"))
+            needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products", "into stores"))
             if is_ins and "on conflict" not in ql and not needs_id:
                 q = q.rstrip(" ;") + " ON CONFLICT DO NOTHING"
             if needs_id and "returning" not in ql:
@@ -205,7 +205,9 @@ def init():
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS name_norm TEXT",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT UNIQUE",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT",
-        "CREATE INDEX IF NOT EXISTS idx_prod_norm ON products(name_norm)"
+        "CREATE INDEX IF NOT EXISTS idx_prod_norm ON products(name_norm)",
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_blob TEXT",
+
     ]
     for sql in (MIGRATIONS + extra_cols):
         try:
