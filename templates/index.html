@@ -322,7 +322,7 @@ async function boot(){
  $('mMem').innerHTML='<b>الأسرة:</b> '+ME.members.map(esc).join('، ');
  $('pWho').innerHTML=ME.members.map(m=>`<option>${esc(m)}</option>`).join('');$('pWho').value=ME.name;
  ['dist','nd'].forEach(i=>$(i).innerHTML=opts(META.districts));
- $('pStore').innerHTML=$('cStore').innerHTML=$('npStore').innerHTML=opts(META.stores);
+ $('pStore').innerHTML=$('cStore').innerHTML=$('npStore').innerHTML=$('delStoreSel').innerHTML=opts(META.stores);
 try{if($('key')&&!$('key').value)$('key').value=localStorage.getItem('adm_k')||''}catch(e){}
  $('pCat').innerHTML=(META.budget_cats||[]).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
    const ICONS={needs:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>',plan:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',budget:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',acct:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'};
@@ -703,6 +703,8 @@ window.liveSearch = function (v) {
     <label class="btn ghost" style="display:block;text-align:center;margin-bottom:6px;cursor:pointer">📷 اختيار صورة من الألبوم<input type="file" id="imgFileInp" accept="image/*" style="display:none" onchange="uploadAdminImg()"></label>
     <button type="button" class="btn" style="width:100%" onclick="saveAdminImg()">💾 حفظ الصورة</button>
     <button type="button" class="btn alt" style="width:100%;margin-top:6px" onclick="autoFillImgs()">⚡ تغذية الصور أوتوماتيكياً (25 صنفاً)</button>
+    <button type="button" class="btn red" style="width:100%;margin-top:6px" onclick="adminDelProd()">🗑️ حذف هذا الصنف نهائياً</button>
+
   `;
   adm.insertBefore(c, adm.children[1]);
 
@@ -896,6 +898,26 @@ async function adminAddProd(){
   try{
     await api('/api/admin/add_product', { method:'POST', headers:{...H(),'Content-Type':'application/json'}, body: JSON.stringify({ name: $('npName').value, brand: $('npBrand').value, size: $('npSize').value, category: $('npCat').value, kind: $('npKind').value, store_id: $('npStore').value, price: $('npPrice').value }) });
     toast('تمت إضافة الصنف ✅'); $('npName').value = ''; $('npPrice').value = ''; META = null; await boot(); refreshImgAdminList();
+  }catch(e){ toast('⚠️ ' + e.message); }
+}
+async function adminDelStore(){
+  const sel = $('delStoreSel');
+  if(!sel || !sel.value) return;
+  const name = sel.options[sel.selectedIndex].text;
+  if(!confirm(`هل أنت متأكد من حذف المحل "${name}" وجميع أسعاره؟`)) return;
+  try{
+    await api('/api/admin/del_store', { method:'POST', headers:{...H(),'Content-Type':'application/json'}, body: JSON.stringify({ store_id: sel.value }) });
+    toast('تم حذف المحل 🗑️'); META = null; await boot();
+  }catch(e){ toast('⚠️ ' + e.message); }
+}
+async function adminDelProd(){
+  const sel = $('imgProdSel');
+  if(!sel || !sel.value) return;
+  const name = sel.options[sel.selectedIndex].text.replace('✅','').trim();
+  if(!confirm(`هل أنت متأكد من حذف الصنف "${name}" نهائياً؟`)) return;
+  try{
+    await api('/api/admin/del_product', { method:'POST', headers:{...H(),'Content-Type':'application/json'}, body: JSON.stringify({ product_id: sel.value }) });
+    toast('تم حذف الصنف 🗑️'); META = null; await boot(); refreshImgAdminList();
   }catch(e){ toast('⚠️ ' + e.message); }
 }
 
