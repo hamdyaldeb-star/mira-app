@@ -1,4 +1,4 @@
-import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request, smtplib
+import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request, smtplib, base64
 from email.message import EmailMessage
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -296,24 +296,36 @@ def search_items(q_str):
     return rows(sql, (term, q_str.strip()))
 
 def do_checkout(hid, who, items):
+    if not items:
+        return {"total": 0.0, "remaining": budget_status(hid, month_now()).get("remaining", 0)}
     c = db.conn()
     total = 0.0
     m = month_now()
     try:
+        pids = [int(i["product_id"]) for i in items]
+        marks = ",".join("?" * len(pids))
+        pr_map = {(r["product_id"], r["store_id"]): float(r["price"])
+                  for r in rows(f"SELECT product_id,store_id,price FROM prices WHERE product_id IN ({marks})", pids)}
+        cats = {r["id"]: r["category"] for r in rows(f"SELECT id,category FROM products WHERE id IN ({marks})", pids)}
         for it in items:
             pid, qty = int(it["product_id"]), float(it["qty"])
-            sid = it.get("store_id")
-            srv_p = price(pid, int(sid)) if sid is not None else None
-            pr = float(srv_p) if srv_p is not None else float(it.get("unit_price") or 0)
-            if pid <= 0 or qty <= 0 or pr <= 0 or pr >= 5000: continue
+            sid = int(it["store_id"]) if it.get("store_id") is not None else None
+            if pid <= 0 or qty <= 0 or qty > 500 or sid is None:
+                raise ValueError(f"كمية غير صالحة للصنف {pid}")
+            pr = pr_map.get((pid, sid))
+            if pr is None or pr <= 0 or pr >= 5000:
+                raise ValueError(f"سعر الصنف {pid} غير متوفر لهذا المتجر")
             line = round(qty * pr, 2)
             total += line
-
-            c.execute("INSERT INTO purchases(household_id,month,who,store_id,amount,note) VALUES(?,?,?,?,?,?)",
-                      (hid, m, who, it.get("store_id"), line, "شراء من الخطة"))
+            cat = cats.get(pid) if cats.get(pid) in db.BUDGET_CATS else "أخرى"
+            c.execute("INSERT INTO purchases(household_id,month,who,store_id,category,amount,note) VALUES(?,?,?,?,?,?,?)",
+                      (hid, m, who, sid, cat, line, "شراء من الخطة"))
             c.execute("UPDATE household_needs SET on_hand = on_hand + ? WHERE household_id=? AND product_id=?",
                       (qty, hid, pid))
         c.commit()
+    except Exception:
+        c.rollback()
+        raise
     finally:
         c.close()
     st = budget_status(hid, m)
@@ -608,6 +620,18 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/auth/me":
                 us = user_from_token(self.token())
                 return self.send(200, me(us)) if us else self.send(401, {"error": "غير مسجّل"})
+            if p.startswith("/api/img/"):
+                pid_str = p.rsplit("/", 1)[-1]
+                if not pid_str.isdigit():
+                    return self.send(400, {"error": "معرّف غير صالح"})
+                r = rows("SELECT image_blob FROM products WHERE id=?", (int(pid_str),))
+                b = r[0]["image_blob"] if r else None
+                if not b or "," not in b:
+                    return self.send(404, {"error": "لا صورة"})
+                head, data = b.split(",", 1)
+                ctype = head.split(";")[0].replace("data:", "") or "image/jpeg"
+                return self.send(200, base64.b64decode(data), ctype, {"Cache-Control": "public, max-age=86400"})
+
             if p.startswith("/api/admin/"):
                 if not self.admin(): return
                 if p == "/api/admin/submissions": return self.send(200, rows("select s.*, p.name product, st.name store from submissions s join products p on p.id=s.product_id join stores st on st.id=s.store_id where s.status='pending' order by s.id"))
@@ -648,10 +672,67 @@ class H(BaseHTTPRequestHandler):
                 if not self.admin(): return
                 pid = int(d["product_id"])
                 img = (d.get("image_url") or "").strip()
-                if img and not (img.startswith("https://") or (img.startswith("/static/img/") and ".." not in img)):
+                if img and not (img.startswith("https://") or (img.startswith("/static/img/") and ".." not in img) or img.startswith("/api/img/")):
                     return self.send(400, {"error": "رابط صورة غير صالح"})
-                run("UPDATE products SET image_url=? WHERE id=?", (img or None, pid))
+                run("UPDATE products SET image_url=?, image_blob=NULL WHERE id=?", (img or None, pid))
                 return self.send(200, {"ok": True})
+
+            if p == "/api/admin/img_upload":
+                if not self.admin(): return
+                pid = int(d["product_id"])
+                url = (d.get("image_b64") or "").strip()
+                if not url.startswith("data:image/"):
+                    return self.send(400, {"error": "صيغة الصورة غير مدعومة"})
+                if len(url) > 200_000:
+                    return self.send(400, {"error": "حجم الصورة كبير، اختر صورة أصغر"})
+                short_url = f"/api/img/{pid}?v={int(time.time())}"
+                run("UPDATE products SET image_blob=?, image_url=? WHERE id=?", (url, short_url, pid))
+                return self.send(200, {"ok": True, "image_url": short_url})
+
+            if p == "/api/admin/add_store":
+                if not self.admin(): return
+                sname = (d.get("name") or "").strip()[:60]
+                if len(sname) < 2: return self.send(400, {"error": "اكتب اسم المحل"})
+                if rows("SELECT 1 FROM stores WHERE name=?", (sname,)):
+                    return self.send(400, {"error": "المحل موجود مسبقاً"})
+                def_km = max(0.1, min(100.0, float(d.get("default_km") or 5.0)))
+                sid = run("INSERT INTO stores(name) VALUES(?)", (sname,))
+                if not sid:
+                    r_st = rows("SELECT id FROM stores WHERE name=?", (sname,))
+                    sid = r_st[0]["id"] if r_st else None
+                if sid:
+                    for dist in rows("SELECT id FROM districts"):
+                        run("INSERT INTO distances(district_id,store_id,km) VALUES(?,?,?)", (dist["id"], sid, def_km))
+                return self.send(200, {"ok": True, "id": sid, "name": sname})
+
+            if p == "/api/admin/add_product":
+                if not self.admin(): return
+                pname = (d.get("name") or "").strip()[:100]
+                cat = (d.get("category") or "أخرى").strip()[:50]
+                brand = (d.get("brand") or "").strip()[:50]
+                size = (d.get("size") or "").strip()[:40]
+                kind = d.get("kind") if d.get("kind") in ("monthly", "weekly") else "monthly"
+                bc = (d.get("barcode") or "").strip()[:30]
+                norm = db.norm_text(pname)
+                if len(pname) < 2: return self.send(400, {"error": "اكتب اسم الصنف"})
+                if rows("SELECT 1 FROM products WHERE name_norm=? OR name=?", (norm, pname)):
+                    return self.send(400, {"error": "الصنف موجود مسبقاً"})
+                pid = run("INSERT INTO products(name,unit,kind,qty_month,health,category,brand,size) VALUES(?,?,?,1,'yellow',?,?,?)",
+                          (pname, size, kind, cat, brand, size))
+                if not pid:
+                    r_pr = rows("SELECT id FROM products WHERE name=?", (pname,))
+                    pid = r_pr[0]["id"] if r_pr else None
+                if pid:
+                    try:
+                        run("UPDATE products SET barcode=?, name_norm=? WHERE id=?", (bc or None, norm, pid))
+                    except Exception:
+                        pass
+                    sid = str(d.get("store_id") or "").strip()
+                    pr = float(d.get("price") or 0)
+                    if sid.isdigit() and 0 < pr < 5000:
+                        run("INSERT INTO prices(product_id,store_id,price,offer,source) VALUES(?,?,?,0,'admin')", (pid, int(sid), pr))
+                return self.send(200, {"ok": True, "id": pid})
+
             if p == "/api/admin/auto_images":
                 if not self.admin(): return
                 missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 10")
@@ -661,10 +742,10 @@ class H(BaseHTTPRequestHandler):
                     if img:
                         run("UPDATE products SET image_url=? WHERE id=?", (img, r["id"]))
                         updated += 1
-                    else:
-                        run("UPDATE products SET image_url='none' WHERE id=?", (r["id"],))
+                    time.sleep(0.4)
                 rem = rows("SELECT COUNT(*) c FROM products WHERE image_url IS NULL OR image_url=''")[0]["c"]
                 return self.send(200, {"updated": updated, "remaining": rem})
+
             if p == "/api/admin/scan_flyer":
                 if not self.admin(): return
                 key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -679,15 +760,11 @@ class H(BaseHTTPRequestHandler):
                     "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
                 }).encode("utf-8")
                 url = "".join(["https://", "generativelanguage", ".", "googleapis", ".com", "/v1beta/models/gemini-3.5-flash-lite:generateContent"])
-                req = urllib.request.Request(
-                    url,
-                    data=payload,
-                    headers={"Content-Type": "application/json", "x-goog-api-key": key}
-                )
+                req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", "x-goog-api-key": key})
                 try:
                     with urllib.request.urlopen(req, timeout=60) as resp:
-                        raw = json.loads(resp.read().decode("utf-8"))
-                    txt = raw["candidates"][0]["content"]["parts"][0]["text"]
+                        raw_resp = json.loads(resp.read().decode("utf-8"))
+                    txt = raw_resp["candidates"][0]["content"]["parts"][0]["text"]
                     extracted = json.loads(txt)
                 except Exception as ex:
                     return self.send(502, {"error": f"تعذر تحليل الصورة: {ex}"})
@@ -709,14 +786,13 @@ class H(BaseHTTPRequestHandler):
                         if score > best_score:
                             best_score, best_id = score, prod["id"]
                     results.append({
-                        "raw_name": rn,
-                        "size": sz,
-                        "price": pr,
+                        "raw_name": rn, "size": sz, "price": pr,
                         "confidence": round(float(item.get("confidence") or 0.8), 2),
                         "expires": str(item.get("expires") or ""),
                         "product_id": best_id if best_score >= 1 else ""
                     })
                 return self.send(200, {"items": results})
+
             if p == "/api/admin/apply_flyer":
                 if not self.admin(): return
                 raw_sid = str(d.get("store_id") or "").strip()
@@ -738,67 +814,6 @@ class H(BaseHTTPRequestHandler):
                     saved += 1
                 return self.send(200, {"saved": saved})
 
-
-            if p == "/api/admin/scan_flyer":
-                if not self.admin(): return
-                key = os.environ.get("GEMINI_API_KEY", "").strip()
-                if not key: return self.send(400, {"error": "أضف GEMINI_API_KEY في إعدادات Render أولاً"})
-                b64 = (d.get("image_b64") or "").split(",")[-1]
-                mime = d.get("mime") or "image/jpeg"
-                if not b64: return self.send(400, {"error": "اختر صورة النشرة أولاً"})
-                prods = rows("SELECT id, name, brand, size, name_norm FROM products")              
-                prompt = "Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: raw_name, size, price (number), confidence (0 to 1), expires (YYYY-MM-DD or empty string)."
-                payload = json.dumps({
-                    "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}],
-                    "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
-                }).encode("utf-8")
-                req = urllib.request.Request(
-                     "".join(["https://", "generativelanguage", ".", "googleapis", ".com", "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=", key]),
-
-                    data=payload, headers={"Content-Type": "application/json"}
-                )
-                try:
-                    with urllib.request.urlopen(req, timeout=30) as resp:
-                        raw = json.loads(resp.read().decode("utf-8"))
-                    txt = raw["candidates"][0]["content"]["parts"][0]["text"]
-                    extracted = json.loads(txt)
-                except Exception as ex:
-                    return self.send(502, {"error": f"تعذر تحليل الصورة: {ex}"})
-                results = []
-                for item in (extracted if isinstance(extracted, list) else []):
-                    rn = str(item.get("raw_name") or "").strip()
-                    sz = str(item.get("size") or "").strip()
-                    try: pr = round(float(item.get("price")), 2)
-                    except Exception: continue
-                    if pr <= 0: continue
-                    words = [w for w in db.norm_text(rn + " " + sz).split() if len(w) > 1]
-                    best_id, best_score = "", 0
-                    for prod in prods:
-                        pn = prod.get("name_norm") or db.norm_text(prod["name"])
-                        score = sum(1 for w in words if w in pn)
-                        if score > best_score:
-                            best_score, best_id = score, prod["id"]
-                    results.append({
-                        "raw_name": rn, "size": sz, "price": pr,
-                        "confidence": round(float(item.get("confidence") or 0.8), 2),
-                        "expires": str(item.get("expires") or ""),
-                        "product_id": best_id if best_score >= 1 else ""
-                    })
-                return self.send(200, {"items": results})
-            if p == "/api/admin/apply_flyer":
-                if not self.admin(): return
-                sid = int(d["store_id"])
-                saved = 0
-                for it in (d.get("items") or []):
-                    pid = it.get("product_id")
-                    if not pid: continue
-                    pr = round(float(it["price"]), 2)
-                    if pr <= 0: continue
-                    run("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,1,'flyer')
-                      on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer', updated_at=CURRENT_TIMESTAMP""",
-                        (int(pid), sid, pr))
-                    saved += 1
-                return self.send(200, {"saved": saved})
 
 
             if p == "/api/auth/forgot":
