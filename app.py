@@ -732,7 +732,28 @@ class H(BaseHTTPRequestHandler):
                     if sid.isdigit() and 0 < pr < 5000:
                         run("INSERT INTO prices(product_id,store_id,price,offer,source) VALUES(?,?,?,0,'admin')", (pid, int(sid), pr))
                 return self.send(200, {"ok": True, "id": pid})
+             if p == "/api/admin/del_store":
+                if not self.admin(): return
+                sid = int(d["store_id"])
+                run("DELETE FROM prices WHERE store_id=?", (sid,))
+                run("DELETE FROM distances WHERE store_id=?", (sid,))
+                run("DELETE FROM submissions WHERE store_id=?", (sid,))
+                run("UPDATE purchases SET store_id=NULL WHERE store_id=?", (sid,))
+                run("DELETE FROM stores WHERE id=?", (sid,))
+                return self.send(200, {"ok": True})
 
+            if p == "/api/admin/del_product":
+                if not self.admin(): return
+                pid = int(d["product_id"])
+                run("DELETE FROM prices WHERE product_id=?", (pid,))
+                run("DELETE FROM household_needs WHERE product_id=?", (pid,))
+                run("DELETE FROM submissions WHERE product_id=?", (pid,))
+                run("DELETE FROM price_history WHERE product_id=?", (pid,))
+                run("UPDATE products SET alt_id=NULL WHERE alt_id=?", (pid,))
+                run("DELETE FROM products WHERE id=?", (pid,))
+                return self.send(200, {"ok": True})
+
+            
             if p == "/api/admin/auto_images":
                 if not self.admin(): return
                 missing = rows("SELECT id, name, barcode FROM products WHERE image_url IS NULL OR image_url='' LIMIT 10")
