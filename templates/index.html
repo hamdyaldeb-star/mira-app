@@ -339,7 +339,7 @@ async function show(t){
   document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===t));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   $('nBar').style.display=(t==='needs'&&N.length)?'flex':'none';
-  if(t==='plan'){ try{ await saveNeeds(); }catch(e){} await loadPlan(); }
+  if(t==='plan'){ try{ await saveNeeds(); }catch(e){ toast('⚠️ تعذّر حفظ التعديلات، الخطة قد تكون قديمة'); } await loadPlan(); }
   if(t==='budget') loadBudget();
   window.scrollTo(0,0);
 }
