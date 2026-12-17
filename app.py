@@ -732,7 +732,7 @@ class H(BaseHTTPRequestHandler):
                     if sid.isdigit() and 0 < pr < 5000:
                         run("INSERT INTO prices(product_id,store_id,price,offer,source) VALUES(?,?,?,0,'admin')", (pid, int(sid), pr))
                 return self.send(200, {"ok": True, "id": pid})
-             if p == "/api/admin/del_store":
+           if p == "/api/admin/del_store":
                 if not self.admin(): return
                 sid = int(d["store_id"])
                 run("DELETE FROM prices WHERE store_id=?", (sid,))
