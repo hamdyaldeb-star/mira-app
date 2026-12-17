@@ -226,6 +226,11 @@ input,select{font-size:16px!important}
   <input id="newStoreName" placeholder="اسم المحل (مثلاً: مانويل - النسيم)" style="width:100%;margin-bottom:6px">
   <input id="newStoreKm" type="number" step="0.5" value="5" placeholder="المسافة الافتراضية (كم)" style="width:100%;margin-bottom:6px">
   <button type="button" class="btn" style="width:100%" onclick="adminAddStore()">➕ حفظ المحل</button>
+   <div style="display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed #ebe6dc">
+   <select id="delStoreSel" style="flex:1"></select>
+   <button type="button" class="btn red" onclick="adminDelStore()">🗑️ حذف المحل</button>
+  </div>
+
  </div>
 
  <div class="card"><h4>📦 إضافة صنف جديد</h4>
