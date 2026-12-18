@@ -201,9 +201,10 @@ def init():
     ddl = SCHEMA.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY") if PG else SCHEMA
     for stmt in ddl.strip().split(";"):
         if stmt.strip(): c.execute(stmt)
-    extra_cols = [
+        extra_cols = [
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS name_norm TEXT",
-        "ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT UNIQUE",
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_prod_barcode ON products(barcode)",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT",
         "CREATE INDEX IF NOT EXISTS idx_prod_norm ON products(name_norm)",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_blob TEXT",
@@ -214,6 +215,8 @@ def init():
             s = sql.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY") if PG else sql
             if PG and "ADD COLUMN " in s and "IF NOT EXISTS" not in s:
                 s = s.replace("ADD COLUMN ", "ADD COLUMN IF NOT EXISTS ")
+            if not PG:
+                s = s.replace("ADD COLUMN IF NOT EXISTS ", "ADD COLUMN ")
             c.execute(s); c.commit()
         except Exception:
             c.rollback()
