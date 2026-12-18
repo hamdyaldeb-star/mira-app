@@ -1,0 +1,27 @@
+name: نسخ احتياطي يومي
+on:
+  schedule: [{cron: "0 1 * * *"}]   # 04:00 بتوقيت الرياض
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install psycopg2-binary
+      - name: نسخ وتشفير
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$DATABASE_URL" && test -n "$BACKUP_PASSPHRASE" || { echo "أضف السرّين DATABASE_URL و BACKUP_PASSPHRASE"; exit 1; }
+          python tools/backup_pg.py dump mira.json.gz
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o mira-$(date +%F).json.gz.gpg mira.json.gz
+          rm mira.json.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mira-backup
+          path: "*.gpg"
+          retention-days: 14
