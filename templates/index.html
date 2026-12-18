@@ -77,7 +77,7 @@ main{max-width:1100px;margin:auto;padding:2px 10px calc(var(--nav) + var(--safe)
 #nTree .p-qty{display:flex;align-items:center;justify-content:space-between;width:100%;direction:ltr;padding:2px 8px 0}
 #nTree .p-qty button{width:26px;height:26px;border-radius:50%;border:1px solid #d5cfc2;background:#fff;color:#4a453b;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #nTree .p-qty button:last-child{background:var(--g2);border-color:var(--g2);color:#fff}
-#nTree .p-qty input{width:28px;border:0;background:transparent;text-align:center;font-weight:700;font-size:13px;padding:0;margin:0;color:#1c2b26}
+#nTree .p-qty input{width:34px;border:0;background:transparent;text-align:center;font-weight:700;font-size:13px;padding:0;margin:0;color:#1c2b26}
 #nTree .p-stock{border:0;background:none;color:#8a8273;font-size:10px;padding:0;margin-top:-2px;cursor:pointer}
 
 /* الشريط السفلي */
@@ -145,6 +145,7 @@ input,select{font-size:16px!important}
  <p class="small">بتسجيلك توافق على <a href="/terms">الشروط</a> و<a href="/privacy">الخصوصية</a></p>
  <p class="small">© 2026 {{OWNER}}</p></div></div>
 
+<div id="pdModal" onclick="if(event.target===this)closeProduct()" style="display:none;position:fixed;inset:0;background:#0008;z-index:60;align-items:flex-end;justify-content:center"><div id="pdBody" style="background:#fff;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 28px"></div></div>
 <div id="rcModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:70;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:420px;text-align:center">
  <h3>🔐 رمز الاستعادة الاحتياطي</h3><p class="small">احفظه في مكان آمن. يفيدك لتعيين كلمة مرور جديدة إن تعذّر الوصول لبريدك.</p>
  <div id="rcCode" dir="ltr" style="font-size:22px;letter-spacing:2px;font-weight:700;background:#f3f8f6;padding:12px;border-radius:10px;user-select:all"></div><p>
@@ -376,6 +377,34 @@ function selectVisible(v) {
   renderTree(); renderBar();
 }
 
+function sparkline(h){
+  if(!h || h.length<2) return '';
+  const v=h.map(x=>x.price), mn=Math.min(...v), mx=Math.max(...v), W=300, H=60, r=(mx-mn)||1;
+  const pts=v.map((y,i)=>[(i/(v.length-1))*W, H-6-((y-mn)/r)*(H-14)]);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" style="display:block;margin:6px 0"><polyline fill="none" stroke="#1d6b47" stroke-width="2" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/></svg><div class="small" style="display:flex;justify-content:space-between"><span>${esc(h[0].day)} · ${h[0].price}</span><span>${esc(h[h.length-1].day)} · ${h[h.length-1].price}</span></div>`;
+}
+async function openProduct(id){
+  const m=$('pdModal'), b=$('pdBody'); m.style.display='flex'; b.innerHTML='<div class="small">جاري التحميل...</div>';
+  try{
+    const d=await api('/api/product?id='+id);
+    const name=d.name||'';
+    const hasImg=d.image_url && d.image_url!=='none';
+    const rows=(d.offers||[]).map((o,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee${i===0?';background:#f0f8f3;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':''}">
+      <div><b>${esc(o.store)}</b> ${o.offer?'🔥':''}${i===0?' <span style="background:#1d6b47;color:#fff;border-radius:8px;padding:1px 7px;font-size:11px">الأرخص</span>':''}
+      <div class="small">${o.offer&&o.offer_until?'العرض حتى '+esc(String(o.offer_until).slice(0,10))+' · ':''}آخر تحديث ${esc(o.updated||'—')}${o.status&&o.status.stale?' · <span style="color:#b45309">قد يكون قديماً</span>':''}</div></div>
+      <b style="font-size:17px">${o.price} ر.س</b></div>`).join('') || '<div class="small">لا توجد أسعار مسجلة لهذا الصنف.</div>';
+    b.innerHTML=`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px">
+      ${hasImg?`<img src="${esc(d.image_url)}" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:12px;background:#f7f4ed">`:''}
+      <div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(name)}</div><div class="small">${esc(d.category||'')}</div></div>
+      <button class="btn" style="background:#eee;color:#333;padding:6px 12px;min-height:36px" onclick="closeProduct()">إغلاق</button></div>
+      ${d.saving>0?`<div style="background:#fff8e6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px">الفرق بين الأرخص والأغلى <b>${d.saving} ر.س</b> (${Math.round(d.saving/d.max*100)}%)</div>`:''}
+      ${rows}
+      ${d.history&&d.history.length>1?`<div style="margin-top:14px"><b>تطوّر السعر</b>${sparkline(d.history)}</div>`:''}
+      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" style="flex:1" onclick="addNeed(${d.id})">+ أضف إلى احتياجاتي</button></div>`;
+  }catch(e){ b.innerHTML='<div class="small">تعذّر تحميل بيانات الصنف.</div>'; }
+}
+function closeProduct(){ $('pdModal').style.display='none'; }
+function addNeed(id){ const p=find(id); if(p){ if(!p.selected) setSel(id,true); if(!p.qty) setF(id,'qty',1); renderTree(); renderBar(); } toast('✅ أُضيف إلى احتياجاتك'); closeProduct(); }
 function cardHtml(p) {
   const b = p.best, title = p.item || p.name || '';
   const meta = [p.brand, p.size].filter(Boolean).map(esc).join(' · ');
@@ -389,7 +418,7 @@ function cardHtml(p) {
   return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
      ${b && b.offer ? '<span class="p-ribbon">عرض</span>' : ''}
     <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
-    ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
+    <div onclick="openProduct(${p.id})" style="cursor:pointer;width:100%">${img}<div class="p-title">${esc(title)}</div></div><div class="p-sub">${meta}</div>
     <div class="p-price">${b ? `<small style="color:#678">أقل سعر:</small> <b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
     ${allHtml}
     <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
@@ -815,22 +844,53 @@ window.liveSearch = function (v) {
     return u.length < 190000 ? u : '';
   }
 
+  const ST_BADGE = {
+    alias: ['ربط محفوظ', '#2e9e5b'], auto: ['مطابق تلقائياً', '#2e9e5b'],
+    review: ['يحتاج مراجعتك', '#c88a00'], new: ['صنف جديد', '#2b6cb0']
+  };
   function renderFlyerRows() {
-    const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
-    const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
-      <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
-        <td><input type="checkbox" id="fchk_${i}" ${it.product_id ? 'checked' : ''}></td>
-        <td>${it.crop ? `<img src="${it.crop}" alt="" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid #e0e6e2;background:#fff"><br><label class="small"><input type="checkbox" id="fimg_${i}" checked> صورة</label>` : '<span class="small">—</span>'}</td>
-        <td><b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)} ${it.matched_by === 'alias' ? '· <b style="color:#2e9e5b">ربط محفوظ</b>' : ''}</span></td>
-        <td><select id="fpid_${i}" style="max-width:140px">${opts}</select></td>
-        <td><input type="number" step="0.01" id="fpr_${i}" value="${Number(it.price) || ''}" style="width:72px"></td>
-      </tr>`).join('');
+    const all = (typeof N !== 'undefined' ? N : []);
+    const cats = window.FLYER_CATS || [...new Set(all.map(p => p.category))];
+    const rowsHtml = window.FLYER_ITEMS.map((it, i) => {
+      const [bt, bc] = ST_BADGE[it.status] || ['—', '#888'];
+      const cand = (it.candidates || []).filter(c => c.ok);
+      const opts = '<option value="">— تجاهل —</option><option value="new">➕ إضافة كصنف جديد</option>'
+        + (cand.length ? '<optgroup label="الأقرب">' + cand.map(c => `<option value="${c.id}">${esc(c.name)} (${Math.round(c.score * 100)}%)</option>`).join('') + '</optgroup>' : '')
+        + '<optgroup label="كل الأصناف">' + all.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('') + '</optgroup>';
+      const nw = it.new || {};
+      const catOpts = cats.map(c => `<option ${c === nw.category ? 'selected' : ''}>${esc(c)}</option>`).join('');
+      const checked = it.status === 'alias' || it.status === 'auto' || it.status === 'new';
+      return `<tr id="frow_${i}" style="${it.status === 'review' ? 'background:#fff8e1' : it.status === 'new' ? 'background:#eef5fd' : ''}">
+        <td><input type="checkbox" id="fchk_${i}" ${checked ? 'checked' : ''}></td>
+        <td>${it.crop ? `<div style="display:flex;align-items:center;gap:4px;margin-bottom:3px"><img src="${it.crop}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;border:1px solid #e0e6e2;background:#fff"><label class="small"><input type="checkbox" id="fimg_${i}" checked> صورة</label></div>` : ''}<b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)}${it.old_price ? ' · كان ' + Number(it.old_price).toFixed(2) : ''}</span><br>
+          <span class="small" style="color:#fff;background:${bc};border-radius:6px;padding:1px 6px">${bt}</span>
+          <div class="small" style="color:#8a8273;margin-top:2px">${(it.reasons || []).map(esc).join(' · ')}</div></td>
+        <td><select id="fpid_${i}" style="width:100%;max-width:150px" onchange="flyerPick(${i})">${opts}</select>
+          <div id="fnew_${i}" style="display:none;margin-top:4px">
+            <input id="fnb_${i}" placeholder="الماركة" value="${esc(nw.brand || '')}" style="width:100%;margin-bottom:3px">
+            <input id="fni_${i}" placeholder="النوع (مثلاً: حليب كامل الدسم)" value="${esc(nw.item || '')}" style="width:100%;margin-bottom:3px">
+            <input id="fnz_${i}" placeholder="الحجم" value="${esc(nw.size || '')}" style="width:100%;margin-bottom:3px">
+            <select id="fnc_${i}" style="width:100%">${catOpts}</select>
+          </div></td>
+        <td><input type="number" step="0.01" id="fpr_${i}" value="${Number(it.price) || ''}" style="width:62px;padding:6px 4px"></td>
+      </tr>`;
+    }).join('');
+    const cnt = s => window.FLYER_ITEMS.filter(x => x.status === s).length;
     document.getElementById('flyerPreview').innerHTML = `
-      <p class="small">راجع الربط: الصف الأصفر يعني ثقة منخفضة. كل ربط تعتمده يُحفظ ليُستخدم تلقائياً في نشرات المتاجر الأخرى.</p>
-      <div style="overflow-x:auto"><table><tr><th>✓</th><th>الصورة</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table></div>
+      <p class="small">مطابق: <b>${cnt('auto') + cnt('alias')}</b> · يحتاج مراجعة: <b style="color:#c88a00">${cnt('review')}</b> (غير محدد حتى تؤكده) · جديد: <b style="color:#2b6cb0">${cnt('new')}</b>.
+      الربط التلقائي يشترط تطابق الماركة والنوع والحجم معاً، وكل ربط تعتمده يُحفظ لنشرات المتاجر الأخرى.</p>
+      <div style="overflow-x:auto"><table><tr><th>✓</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table></div>
       <button type="button" class="btn" style="width:100%;margin-top:8px;background:#2e9e5b" onclick="applyFlyer()">💾 حفظ الباقة واعتماد الأسعار</button>`;
-    window.FLYER_ITEMS.forEach((it, i) => { if (it.product_id) document.getElementById('fpid_' + i).value = it.product_id; });
+    window.FLYER_ITEMS.forEach((it, i) => {
+      document.getElementById('fpid_' + i).value = it.status === 'new' ? 'new' : (it.product_id || '');
+      flyerPick(i, true);
+    });
   }
+  window.flyerPick = function(i, init) {
+    const v = document.getElementById('fpid_' + i).value;
+    document.getElementById('fnew_' + i).style.display = v === 'new' ? 'block' : 'none';
+    if (!init && v) document.getElementById('fchk_' + i).checked = true;
+  };
 
   window.scanFlyer = function() {
     const f = document.getElementById('flyerFile').files[0];
@@ -851,6 +911,7 @@ window.liveSearch = function (v) {
       api('/api/admin/scan_flyer', { method: 'POST', headers: ADMJ(), body: JSON.stringify({ image_b64: dataUrl, mime: 'image/jpeg' }) })
         .then(r => {
           window.FLYER_ITEMS = (r.items || []).map(it => ({ ...it, crop: cropBox(big, it.box) }));
+          window.FLYER_CATS = r.categories || null;
           if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
           const ex = window.FLYER_ITEMS.map(x => x.expires).filter(Boolean).sort().pop();
           if (ex && !document.getElementById('flyerExp').value) document.getElementById('flyerExp').value = ex;
@@ -868,10 +929,15 @@ window.liveSearch = function (v) {
     window.FLYER_ITEMS.forEach((it, i) => {
       if (!document.getElementById('fchk_' + i)?.checked) return;
       const useImg = document.getElementById('fimg_' + i)?.checked;
+      const pid = document.getElementById('fpid_' + i).value;
+      if (!pid) return;
       items.push({
-        product_id: document.getElementById('fpid_' + i).value,
+        product_id: pid,
         price: document.getElementById('fpr_' + i).value,
-        raw_name: it.raw_name, size: it.size,
+        old_price: it.old_price || 0,
+        raw_name: it.raw_name, size: it.size, brand: it.brand, name: it.name,
+        new: pid === 'new' ? { brand: document.getElementById('fnb_' + i).value, item: document.getElementById('fni_' + i).value,
+                               size: document.getElementById('fnz_' + i).value, category: document.getElementById('fnc_' + i).value } : null,
         crop: useImg ? it.crop : '', replace_img: useImg && replace
       });
     });
@@ -883,7 +949,7 @@ window.liveSearch = function (v) {
         starts: document.getElementById('flyerStart').value,
         expires: document.getElementById('flyerExp').value
       }) });
-      toast(`تم حفظ الباقة: ${r.saved} سعر و ${r.images} صورة ✅`);
+      toast(`تم حفظ الباقة: ${r.saved} سعر، ${r.created || 0} صنف جديد، ${r.images} صورة ✅`);
       document.getElementById('flyerPreview').innerHTML = '';
       document.getElementById('flyerFile').value = '';
       window.FLYER_ITEMS = []; window.FLYER_IMG = '';
@@ -967,7 +1033,7 @@ async function loadOffers(){
   const box = $('offersBody');
   try{
     const fl = await api('/api/flyers');
-    if(!fl.length){ box.innerHTML = '<div class="card small">لا توجد عروض سارية حالياً.</div>'; return; }
+    if(!fl.length){ box.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:34px">🏷️</div><b>لا توجد عروض سارية حالياً</b><div class="small" style="margin-top:6px">ستظهر هنا عروض المتاجر فور رفع نشراتها. يمكنك مقارنة أسعار أي صنف بالضغط عليه في تبويب الاحتياجات.</div></div>'; return; }
     box.innerHTML = fl.map(f => `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div><b>${esc(f.store)}</b> ${f.title ? '· ' + esc(f.title) : ''}<br><span class="small">${f.starts ? 'من ' + esc(f.starts) + ' ' : ''}${f.expires ? 'حتى ' + esc(f.expires) : ''}</span></div>
