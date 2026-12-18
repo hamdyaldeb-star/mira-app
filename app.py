@@ -239,7 +239,7 @@ def needs(hid, district_id):
     for r in rows("select * from prices"): pr.setdefault(r["product_id"], []).append(r)
     out = []
     for p in rows(MERGED + " order by p.category, p.brand, p.id", (hid,)):
-        lst = sorted([{"store_id": r["store_id"], "store": stores[r["store_id"]], "price": r["price"], "offer": r["offer"],
+        lst = sorted([{"store_id": r["store_id"], "store": stores[r["store_id"]], "price": r["price"], "offer": r["offer"], "offer_until": r.get("offer_until"),
                          "km": km.get(r["store_id"]), "source": r["source"], "updated": (r["updated_at"] or "")[:10], "status": price_status(r["updated_at"], r["source"]), "unit_info": unit_price_info(r["price"], p["size"])} for r in pr.get(p["id"], [])], key=lambda x: (x["price"], x["km"] or 99))
         near = min(lst, key=lambda x: x["km"] if x["km"] is not None else 99) if lst else None
         item = p["name"].replace((p["brand"] or "") + " ", "", 1).replace(" " + (p["size"] or "\0"), "", 1)
@@ -561,6 +561,149 @@ def fetch_off_image(barcode="", name=""):
 
     return ""
 
+
+# ===================== باقات عروض المتاجر (النشرات) =====================
+MAX_FLYER_IMG = 1_500_000   # حجم صورة النشرة بعد الضغط (حروف base64)
+MAX_CROP_IMG = 200_000      # حجم صورة الصنف المقصوصة
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+def alias_key(raw_name, size=""):
+    """مفتاح موحّد لاسم الصنف كما يظهر في النشرة، لتذكّر ربطه بالصنف في مِيرة."""
+    return re.sub(r"\s+", " ", db.norm_text(f"{raw_name or ''} {size or ''}")).strip()[:200]
+
+def clean_date(v):
+    v = str(v or "").strip()[:10]
+    return v if DATE_RE.match(v) else ""
+
+def clean_box(b):
+    """إحداثيات الصنف داخل النشرة [ymin, xmin, ymax, xmax] من 0 إلى 1000."""
+    try:
+        b = [max(0, min(1000, int(round(float(x))))) for x in b][:4]
+    except Exception:
+        return None
+    if len(b) != 4 or b[2] <= b[0] or b[3] <= b[1]:
+        return None
+    return b
+
+def guess_product(raw_name, size, prods, aliases):
+    """يرجع (رقم الصنف، طريقة الربط). يبدأ بذاكرة الربط ثم بالتخمين بالكلمات."""
+    key = alias_key(raw_name, size)
+    if key in aliases:
+        return aliases[key], "alias"
+    words = [w for w in db.norm_text(f"{raw_name} {size}").split() if len(w) > 1]
+    best_id, best_score = "", 0
+    for prod in prods:
+        pn = prod.get("name_norm") or db.norm_text(prod["name"])
+        score = sum(1 for w in words if w in pn)
+        if score > best_score:
+            best_score, best_id = score, prod["id"]
+    return (best_id, "guess") if best_score >= 1 else ("", "")
+
+_LAST_EXPIRE = [0.0]
+def expire_offers(force=False):
+    """يُنهي العروض التي انتهى تاريخها ويعيد السعر السابق إن لم يتغير منذ النشرة. يعمل مرة كل 10 دقائق على الأكثر."""
+    if not force and time.time() - _LAST_EXPIRE[0] < 600:
+        return 0
+    _LAST_EXPIRE[0] = time.time()
+    today = datetime.date.today().isoformat()
+    c = db.conn(); n = 0
+    try:
+        items = c.execute(
+            "select fi.id, fi.product_id, fi.price, fi.prev_price, fi.prev_offer, f.store_id from flyer_items fi "
+            "join flyers f on f.id=fi.flyer_id where fi.restored=0 and f.expires is not null and f.expires<>'' and f.expires<? "
+            "order by fi.id", (today,)).fetchall()
+        for it in items:
+            cur = c.execute("select price, offer from prices where product_id=? and store_id=?", (it["product_id"], it["store_id"])).fetchone()
+            if cur and cur["offer"] and abs(float(cur["price"]) - float(it["price"])) < 0.005:
+                if it["prev_price"] is not None:
+                    c.execute("update prices set price=?, offer=?, offer_until=NULL, updated_at=CURRENT_TIMESTAMP where product_id=? and store_id=?",
+                              (it["prev_price"], it["prev_offer"] or 0, it["product_id"], it["store_id"]))
+                else:
+                    c.execute("update prices set offer=0, offer_until=NULL where product_id=? and store_id=?", (it["product_id"], it["store_id"]))
+                n += 1
+            c.execute("update flyer_items set restored=1 where id=?", (it["id"],))
+        # عروض لها تاريخ انتهاء بدون نشرة مرتبطة
+        c.execute("update prices set offer=0, offer_until=NULL where offer=1 and offer_until is not null and offer_until<>'' and offer_until<?", (today,))
+        c.commit()
+    finally:
+        c.close()
+    return n
+
+def list_flyers(include_expired=False):
+    today = datetime.date.today().isoformat()
+    cond = "" if include_expired else "where (f.expires is null or f.expires='' or f.expires>=?)"
+    args = () if include_expired else (today,)
+    fl = rows("select f.id, f.store_id, s.name store, f.title, f.starts, f.expires, f.created_at, "
+              "case when f.image_blob is null or f.image_blob='' then 0 else 1 end has_img "
+              f"from flyers f join stores s on s.id=f.store_id {cond} order by f.id desc limit 50", args)
+    for f in fl:
+        f["image_url"] = f"/api/flyer_img/{f['id']}" if f.pop("has_img") else ""
+        f["items"] = rows("select fi.product_id, p.name, p.brand, p.size, p.image_url, fi.raw_name, fi.price, fi.prev_price "
+                          "from flyer_items fi join products p on p.id=fi.product_id where fi.flyer_id=? order by fi.id", (f["id"],))
+    return fl
+
+def apply_flyer(d):
+    raw_sid = str(d.get("store_id") or "").strip()
+    if not raw_sid.isdigit():
+        raise ValueError("اختر المتجر من القائمة أولاً")
+    sid = int(raw_sid)
+    if not rows("select 1 from stores where id=?", (sid,)):
+        raise ValueError("المتجر غير موجود")
+    starts, expires = clean_date(d.get("starts")), clean_date(d.get("expires"))
+    if starts and expires and expires < starts:
+        raise ValueError("تاريخ الانتهاء قبل تاريخ البداية")
+    flyer_img = str(d.get("flyer_image") or "").strip()
+    if flyer_img and (not flyer_img.startswith("data:image/") or len(flyer_img) > MAX_FLYER_IMG):
+        flyer_img = ""
+    title = str(d.get("title") or "").strip()[:80]
+    c = db.conn(); saved = imgs = 0
+    try:
+        fid = c.execute("insert into flyers(store_id, title, image_blob, starts, expires) values(?,?,?,?,?)",
+                        (sid, title, flyer_img or None, starts or None, expires or None)).lastrowid
+        for it in (d.get("items") or [])[:300]:
+            pid = str(it.get("product_id") or "").strip()
+            if not pid.isdigit(): continue
+            pid = int(pid)
+            try:
+                pr = round(float(it.get("price") or 0), 2)
+            except Exception:
+                continue
+            if pr <= 0 or pr > 100000: continue
+            if not c.execute("select 1 from products where id=?", (pid,)).fetchone(): continue
+            raw_name, size = str(it.get("raw_name") or "")[:120], str(it.get("size") or "")[:40]
+            old = c.execute("select price, offer from prices where product_id=? and store_id=?", (pid, sid)).fetchone()
+            # لا نحفظ سعر عرض سابق كسعر أصلي
+            prev = old["price"] if old and not old["offer"] else None
+            if old and old["offer"]:
+                last = c.execute("select fi.prev_price from flyer_items fi join flyers f on f.id=fi.flyer_id "
+                                 "where fi.product_id=? and f.store_id=? and fi.prev_price is not null order by fi.id desc limit 1", (pid, sid)).fetchone()
+                prev = last["prev_price"] if last else None
+            c.execute("insert into flyer_items(flyer_id, product_id, raw_name, size, price, prev_price, prev_offer) values(?,?,?,?,?,?,?)",
+                      (fid, pid, raw_name, size, pr, prev, 0))
+            c.execute("""insert into prices(product_id,store_id,price,offer,source,offer_until) values(?,?,?,1,'flyer',?)
+                      on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer',
+                      offer_until=excluded.offer_until, updated_at=CURRENT_TIMESTAMP""", (pid, sid, pr, expires or None))
+            if raw_name:
+                c.execute("""insert into product_aliases(alias, product_id) values(?,?)
+                          on conflict(alias) do update set product_id=excluded.product_id, updated_at=CURRENT_TIMESTAMP""",
+                          (alias_key(raw_name, size), pid))
+            crop = str(it.get("crop") or "").strip()
+            if crop.startswith("data:image/") and len(crop) <= MAX_CROP_IMG:
+                force = bool(it.get("replace_img"))
+                cond = "" if force else " and (image_url is null or image_url='' or image_url='none')"
+                cur = c.execute(f"update products set image_blob=?, image_url=? where id=?{cond}",
+                                (crop, f"/api/img/{pid}?v={int(time.time())}", pid))
+                if getattr(cur, "rowcount", 0) > 0: imgs += 1
+            saved += 1
+        if not saved:
+            raise ValueError("لم يُحدَّد أي صنف صالح للحفظ")
+        c.commit()
+    except Exception:
+        c.rollback(); raise
+    finally:
+        c.close()
+    return {"saved": saved, "images": imgs, "flyer_id": fid}
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None, cookie=None):
@@ -591,7 +734,8 @@ class H(BaseHTTPRequestHandler):
         return ok
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 2_000_000: raise ValueError("الملف كبير")
+        limit = 6_000_000 if self.path.startswith("/api/admin/") else 2_000_000
+        if n > limit: raise ValueError("الملف كبير")
         return self.rfile.read(n).decode("utf-8", "replace")
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path
@@ -617,6 +761,19 @@ class H(BaseHTTPRequestHandler):
 
 
 
+            if p == "/api/flyers":
+                expire_offers()
+                return self.send(200, list_flyers())
+            if p.startswith("/api/flyer_img/"):
+                fid = p.rsplit("/", 1)[-1]
+                if not fid.isdigit(): return self.send(400, {"error": "معرّف غير صالح"})
+                r = rows("SELECT image_blob FROM flyers WHERE id=?", (int(fid),))
+                b = r[0]["image_blob"] if r else None
+                if not b or "," not in b: return self.send(404, {"error": "لا صورة"})
+                head, data = b.split(",", 1)
+                ctype = head.split(";")[0].replace("data:", "") or "image/jpeg"
+                if not ctype.startswith("image/"): ctype = "image/jpeg"
+                return self.send(200, base64.b64decode(data), ctype, {"Cache-Control": "public, max-age=86400"})
             if p == "/api/auth/me":
                 us = user_from_token(self.token())
                 return self.send(200, me(us)) if us else self.send(401, {"error": "غير مسجّل"})
@@ -635,12 +792,14 @@ class H(BaseHTTPRequestHandler):
             if p.startswith("/api/admin/"):
                 if not self.admin(): return
                 if p == "/api/admin/submissions": return self.send(200, rows("select s.*, p.name product, st.name store from submissions s join products p on p.id=s.product_id join stores st on st.id=s.store_id where s.status='pending' order by s.id"))
+                if p == "/api/admin/flyers": return self.send(200, list_flyers(include_expired=True))
                 if p == "/api/admin/prices.csv": return self.send(200, prices_csv(), "text/csv; charset=utf-8", {"Content-Disposition": "attachment; filename=prices.csv"})
                 if p == "/api/admin/prices": return self.send(200, rows("select pr.id, p.name product, s.name store, pr.price, pr.offer, pr.source, pr.updated_at from prices pr join products p on p.id=pr.product_id join stores s on s.id=pr.store_id order by p.id, s.id"))
             if p in ("/api/needs", "/api/plan", "/api/budget", "/api/backup"):
                 us = self.user()
                 if not us: return
                 h = us["household_id"]
+                expire_offers()
                 if p == "/api/needs": return self.send(200, needs(h, int(q.get("district", ["1"])[0])))
                 if p == "/api/plan":
                     km_over = {}
@@ -775,7 +934,11 @@ class H(BaseHTTPRequestHandler):
                 mime = d.get("mime") or "image/jpeg"
                 if not b64: return self.send(400, {"error": "اختر صورة النشرة أولاً"})
                 prods = rows("SELECT id, name, brand, size, name_norm FROM products")
-                prompt = "Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: raw_name, size, price (number), confidence (0 to 1), expires (YYYY-MM-DD or empty string)."
+                aliases = {r["alias"]: r["product_id"] for r in rows("SELECT alias, product_id FROM product_aliases")}
+                prompt = ("Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: "
+                          "raw_name (as written, Arabic preferred), size, price (number, the offer price), confidence (0 to 1), "
+                          "expires (YYYY-MM-DD or empty string), box_2d ([ymin, xmin, ymax, xmax] of the product photo only, "
+                          "normalized 0-1000, or empty array if there is no photo).")
                 payload = json.dumps({
                     "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}],
                     "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
@@ -799,41 +962,28 @@ class H(BaseHTTPRequestHandler):
                         continue
                     if pr <= 0:
                         continue
-                    words = [w for w in db.norm_text(rn + " " + sz).split() if len(w) > 1]
-                    best_id, best_score = "", 0
-                    for prod in prods:
-                        pn = prod.get("name_norm") or db.norm_text(prod["name"])
-                        score = sum(1 for w in words if w in pn)
-                        if score > best_score:
-                            best_score, best_id = score, prod["id"]
+                    pid_guess, how = guess_product(rn, sz, prods, aliases)
                     results.append({
                         "raw_name": rn, "size": sz, "price": pr,
                         "confidence": round(float(item.get("confidence") or 0.8), 2),
-                        "expires": str(item.get("expires") or ""),
-                        "product_id": best_id if best_score >= 1 else ""
+                        "expires": clean_date(item.get("expires")),
+                        "box": clean_box(item.get("box_2d") or []),
+                        "product_id": pid_guess, "matched_by": how
                     })
                 return self.send(200, {"items": results})
 
             if p == "/api/admin/apply_flyer":
                 if not self.admin(): return
-                raw_sid = str(d.get("store_id") or "").strip()
-                if not raw_sid.isdigit():
-                    return self.send(400, {"error": "اختر المتجر من القائمة أولاً"})
-                sid = int(raw_sid)
-                saved = 0
-                for it in (d.get("items") or []):
-                    pid = str(it.get("product_id") or "").strip()
-                    if not pid.isdigit(): continue
-                    try:
-                        pr = round(float(it.get("price") or 0), 2)
-                    except Exception:
-                        continue
-                    if pr <= 0: continue
-                    run("""insert into prices(product_id,store_id,price,offer,source) values(?,?,?,1,'flyer')
-                      on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer', updated_at=CURRENT_TIMESTAMP""",
-                        (int(pid), sid, pr))
-                    saved += 1
-                return self.send(200, {"saved": saved})
+                return self.send(200, apply_flyer(d))
+            if p == "/api/admin/del_flyer":
+                if not self.admin(): return
+                fid = int(d.get("flyer_id") or 0)
+                run("delete from flyer_items where flyer_id=?", (fid,))
+                run("delete from flyers where id=?", (fid,))
+                return self.send(200, {"ok": True})
+            if p == "/api/admin/expire_offers":
+                if not self.admin(): return
+                return self.send(200, {"restored": expire_offers(force=True)})
 
 
 

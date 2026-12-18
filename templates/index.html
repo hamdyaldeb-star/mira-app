@@ -215,6 +215,10 @@ input,select{font-size:16px!important}
     <button type="button" onclick="deleteAccount()" style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-top:1px solid #f0ece3;padding:13px 0;cursor:pointer;font-size:12px;color:#8a8273"><span>🗑️ حذف حسابي وبياناتي نهائياً</span><span>‹</span></button>
   </div>
 </section>
+<section class="sec" id="offers">
+ <div class="card"><h3>🔥 عروض المتاجر</h3><p class="small">باقات العروض السارية من نشرات المتاجر. اضغط «للقائمة» لإضافة الصنف إلى احتياجاتك.</p></div>
+ <div id="offersBody"><div class="card small">جاري التحميل...</div></div>
+</section>
 <section class="sec" id="admin">
  <div class="card"><h3>الإدارة</h3><input id="key" type="password" placeholder="مفتاح المدير">
   <button class="btn" onclick="loadAdmin()">دخول</button> <button class="btn ghost" onclick="dl()">تصدير</button>
@@ -236,8 +240,8 @@ input,select{font-size:16px!important}
  <div class="card"><h4>📦 إضافة صنف جديد</h4>
   <input id="npName" placeholder="اسم الصنف (مثلاً: حليب المراعي 1 لتر)" style="width:100%;margin-bottom:6px">
   <div style="display:flex;gap:6px;margin-bottom:6px">
-   <input id="npBrand" placeholder="الماركة" style="flex:1">
-   <input id="npSize" placeholder="الحجم (1 لتر)" style="flex:1">
+   <input id="npBrand" placeholder="الماركة" style="flex:1;min-width:0">
+   <input id="npSize" placeholder="الحجم (1 لتر)" style="flex:1;min-width:0">
   </div>
   <div style="display:flex;gap:6px;margin-bottom:6px">
    <input id="npCat" placeholder="التصنيف (الألبان والأجبان)" style="flex:1">
@@ -331,8 +335,8 @@ async function boot(){
 ['pStore','cStore','npStore','delStoreSel'].forEach(id=>{ if($(id)) $(id).innerHTML = stHtml; });
 try{if($('key')&&!$('key').value)$('key').value=localStorage.getItem('adm_k')||''}catch(e){}
  $('pCat').innerHTML=(META.budget_cats||[]).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
-   const ICONS={needs:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>',plan:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',budget:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',acct:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'};
-  $('nav').innerHTML=[['needs','الاحتياجات'],['plan','الخطة'],['budget','الميزانية'],['acct','حسابي']].map(t=>`<button data-t="${t[0]}" onclick="show('${t[0]}')">${ICONS[t[0]]}<span>${t[1]}</span></button>`).join('');
+   const ICONS={offers:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',needs:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>',plan:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',budget:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',acct:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'};
+  $('nav').innerHTML=[['needs','الاحتياجات'],['offers','العروض'],['plan','الخطة'],['budget','الميزانية'],['acct','حسابي']].map(t=>`<button data-t="${t[0]}" onclick="show('${t[0]}')">${ICONS[t[0]]}<span>${t[1]}</span></button>`).join('');
  show('needs');await loadNeeds();
 }
 async function show(t){
@@ -341,6 +345,7 @@ async function show(t){
   $('nBar').style.display=(t==='needs'&&N.length)?'flex':'none';
   if(t==='plan'){ try{ await saveNeeds(); }catch(e){ toast('⚠️ تعذّر حفظ التعديلات، الخطة قد تكون قديمة'); } await loadPlan(); }
   if(t==='budget') loadBudget();
+  if(t==='offers') loadOffers();
   window.scrollTo(0,0);
 }
 const net=p=>Math.max(0,p.qty-p.on_hand),F=['qty','on_hand','selected'];const find=id=>N.find(p=>p.id===id)||null;
@@ -379,7 +384,7 @@ function cardHtml(p) {
   const prices = (p.prices || []).slice().sort((a, x) => a.price - x.price);
   const allHtml = prices.length > 1
     ? `<button type="button" class="p-more" onclick="this.nextElementSibling.classList.toggle('on')">▾ أسعار ${prices.length} متاجر</button>
-       <div class="p-all">${prices.map(x => `<div><span>${esc(x.store)} ${x.offer ? '🔥' : ''}</span><b>${x.price} ر.س</b></div>`).join('')}</div>`
+       <div class="p-all">${prices.map(x => `<div><span>${esc(x.store)} ${x.offer ? '🔥' : ''}${x.offer && x.offer_until ? ' <small style="color:#8a8273">حتى ' + esc(String(x.offer_until).slice(5)) + '</small>' : ''}</span><b>${x.price} ر.س</b></div>`).join('')}</div>`
     : '';
   return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
      ${b && b.offer ? '<span class="p-ribbon">عرض</span>' : ''}
@@ -776,103 +781,134 @@ window.liveSearch = function (v) {
     fc.id = 'flyerCard'; fc.className = 'card';
     fc.innerHTML = `<h4>📰 قارئ نشرات العروض الأسبوعية</h4>
       <select id="flyerStore">${(document.getElementById('cStore') || {}).innerHTML || ''}</select>
-      <input type="file" id="flyerFile" accept="image/*" style="margin:6px 0">
-      <button type="button" class="btn" style="width:100%" onclick="scanFlyer()">🤖 تحليل النشرة واستخراج الأسعار</button>
-      <div id="flyerPreview" style="margin-top:10px"></div>`;
+      <input id="flyerTitle" placeholder="عنوان الباقة (مثلاً: عروض نهاية الأسبوع)" style="width:100%;margin-top:6px">
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <label class="small" style="flex:1">من <input type="date" id="flyerStart" style="width:100%"></label>
+        <label class="small" style="flex:1">إلى <input type="date" id="flyerExp" style="width:100%"></label>
+      </div>
+      <input type="file" id="flyerFile" accept="image/*" style="margin:6px 0;max-width:100%">
+      <label class="small"><input type="checkbox" id="flyerReplaceImg"> استبدال الصور الموجودة أيضاً (الافتراضي: تعبئة الأصناف التي بلا صورة فقط)</label>
+      <button type="button" class="btn" style="width:100%;margin-top:6px" onclick="scanFlyer()">🤖 تحليل النشرة واستخراج الأسعار والصور</button>
+      <div id="flyerPreview" style="margin-top:10px"></div>
+      <h4 style="margin-top:14px">📚 الباقات المحفوظة</h4>
+      <div id="flyerList" class="small">—</div>`;
     c.parentNode.insertBefore(fc, c);
+    loadAdminFlyers();
   }, 1000);
 
-  window.FLYER_ITEMS = [];
+  window.FLYER_ITEMS = []; window.FLYER_IMG = '';
+  const ADMJ = () => ({ ...H(), 'Content-Type': 'application/json' });
+
+  // قصّ صورة الصنف من النشرة حسب الإحداثيات [ymin, xmin, ymax, xmax] من 0 إلى 1000
+  function cropBox(cv, box) {
+    if (!box || box.length !== 4) return '';
+    const [y0, x0, y1, x1] = box, W = cv.width, Hh = cv.height;
+    const sx = Math.round(x0 / 1000 * W), sy = Math.round(y0 / 1000 * Hh);
+    const sw = Math.round((x1 - x0) / 1000 * W), sh = Math.round((y1 - y0) / 1000 * Hh);
+    if (sw < 24 || sh < 24) return '';
+    const sc = Math.min(1, 240 / Math.max(sw, sh));
+    const o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(sw * sc)); o.height = Math.max(1, Math.round(sh * sc));
+    const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height);
+    g.drawImage(cv, sx, sy, sw, sh, 0, 0, o.width, o.height);
+    const u = o.toDataURL('image/jpeg', 0.82);
+    return u.length < 190000 ? u : '';
+  }
+
+  function renderFlyerRows() {
+    const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
+    const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
+      <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
+        <td><input type="checkbox" id="fchk_${i}" ${it.product_id ? 'checked' : ''}></td>
+        <td>${it.crop ? `<img src="${it.crop}" alt="" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid #e0e6e2;background:#fff"><br><label class="small"><input type="checkbox" id="fimg_${i}" checked> صورة</label>` : '<span class="small">—</span>'}</td>
+        <td><b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)} ${it.matched_by === 'alias' ? '· <b style="color:#2e9e5b">ربط محفوظ</b>' : ''}</span></td>
+        <td><select id="fpid_${i}" style="max-width:140px">${opts}</select></td>
+        <td><input type="number" step="0.01" id="fpr_${i}" value="${Number(it.price) || ''}" style="width:72px"></td>
+      </tr>`).join('');
+    document.getElementById('flyerPreview').innerHTML = `
+      <p class="small">راجع الربط: الصف الأصفر يعني ثقة منخفضة. كل ربط تعتمده يُحفظ ليُستخدم تلقائياً في نشرات المتاجر الأخرى.</p>
+      <div style="overflow-x:auto"><table><tr><th>✓</th><th>الصورة</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table></div>
+      <button type="button" class="btn" style="width:100%;margin-top:8px;background:#2e9e5b" onclick="applyFlyer()">💾 حفظ الباقة واعتماد الأسعار</button>`;
+    window.FLYER_ITEMS.forEach((it, i) => { if (it.product_id) document.getElementById('fpid_' + i).value = it.product_id; });
+  }
+
   window.scanFlyer = function() {
-    const f = document.getElementById('flyerFile').files[0];
-    if (!f) return toast('اختر صورة النشرة أولاً');
-    const rd = new FileReader();
-    rd.onload = async () => {
-      toast('جاري تحليل النشرة بالذكاء الاصطناعي...');
-      const r = await api('/api/admin/scan_flyer', {
-        method: 'POST', headers: { ...H(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_b64: rd.result, mime: f.type })
-      });
-    if (!r || r.error) return toast('⚠️ ' + ((r && r.error) || 'فشل الاتصال بالخادم (تحقق من حجم الصورة)'));
-
-      window.FLYER_ITEMS = r.items || [];
-    if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
-      const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
-      const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
-        <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
-          <td><input type="checkbox" id="fchk_${i}" ${it.product_id ? 'checked' : ''}></td>
-          <td><b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)} ${it.expires ? '· ينتهي ' + esc(it.expires) : ''}</span></td>
-          <td><select id="fpid_${i}" style="max-width:140px">${opts}</select></td>
-          <td><input type="number" step="0.01" id="fpr_${i}" value="${it.price}" style="width:72px"></td>
-        </tr>`).join('');
-      document.getElementById('flyerPreview').innerHTML = `
-        <table><tr><th>✓</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table>
-        <button type="button" class="btn" style="width:100%;margin-top:8px;background:#2e9e5b" onclick="applyFlyer()">💾 اعتماد الأسعار المحددة</button>`;
-      window.FLYER_ITEMS.forEach((it, i) => { if (it.product_id) document.getElementById('fpid_' + i).value = it.product_id; });
-    };
-    rd.readAsDataURL(f);
-  };
-
-    window.scanFlyer = function() {
     const f = document.getElementById('flyerFile').files[0];
     if (!f) return toast('اختر صورة النشرة أولاً');
     toast('جاري ضغط وتحليل النشرة...');
     const img = new Image();
     img.onload = () => {
-      const c = document.createElement('canvas');
-      const sc = Math.min(1, 1280 / Math.max(img.width, img.height));
-      c.width = Math.round(img.width * sc);
-      c.height = Math.round(img.height * sc);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const dataUrl = c.toDataURL('image/jpeg', 0.82);
-      fetch('/api/admin/scan_flyer', {
-        method: 'POST',
-        headers: { ...H(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_b64: dataUrl, mime: 'image/jpeg' })
-      }).then(res => res.json()).then(r => {
-        if (!r || r.error) return toast('⚠️ ' + ((r && r.error) || 'خطأ في التحليل'));
-        window.FLYER_ITEMS = r.items || [];
-        if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
-        const opts = '<option value="">— تجاهل —</option>' + (typeof N !== 'undefined' ? N : []).map(p => `<option value="${p.id}">${esc(p.item || p.name)} ${esc(p.size || '')}</option>`).join('');
-        const rowsHtml = window.FLYER_ITEMS.map((it, i) => `
-          <tr style="${it.confidence < 0.75 ? 'background:#fff8e1' : ''}">
-            <td><input type="checkbox" id="fchk_${i}" ${it.product_id ? 'checked' : ''}></td>
-            <td><b>${esc(it.raw_name)}</b><br><span class="small">${esc(it.size)} ${it.expires ? '· ينتهي ' + esc(it.expires) : ''}</span></td>
-            <td><select id="fpid_${i}" style="max-width:140px">${opts}</select></td>
-            <td><input type="number" step="0.01" id="fpr_${i}" value="${it.price}" style="width:72px"></td>
-          </tr>`).join('');
-        document.getElementById('flyerPreview').innerHTML = `
-          <table><tr><th>✓</th><th>في النشرة</th><th>الصنف في مِيرة</th><th>السعر</th></tr>${rowsHtml}</table>
-          <button type="button" class="btn" style="width:100%;margin-top:8px;background:#2e9e5b" onclick="applyFlyer()">💾 اعتماد الأسعار المحددة</button>`;
-        window.FLYER_ITEMS.forEach((it, i) => { if (it.product_id) document.getElementById('fpid_' + i).value = it.product_id; });
-      }).catch(e => toast('⚠️ خطأ: ' + e.message));
+      const mk = max => {
+        const c = document.createElement('canvas');
+        const sc = Math.min(1, max / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        return c;
+      };
+      const small = mk(1280), big = mk(2400);
+      const dataUrl = small.toDataURL('image/jpeg', 0.82);
+      window.FLYER_IMG = dataUrl.length < 1400000 ? dataUrl : small.toDataURL('image/jpeg', 0.6);
+      api('/api/admin/scan_flyer', { method: 'POST', headers: ADMJ(), body: JSON.stringify({ image_b64: dataUrl, mime: 'image/jpeg' }) })
+        .then(r => {
+          window.FLYER_ITEMS = (r.items || []).map(it => ({ ...it, crop: cropBox(big, it.box) }));
+          if (!window.FLYER_ITEMS.length) return toast('لم يتم استخراج أصناف من الصورة');
+          const ex = window.FLYER_ITEMS.map(x => x.expires).filter(Boolean).sort().pop();
+          if (ex && !document.getElementById('flyerExp').value) document.getElementById('flyerExp').value = ex;
+          renderFlyerRows();
+        })
+        .catch(e => toast('⚠️ ' + e.message));
     };
     img.src = URL.createObjectURL(f);
   };
 
   window.applyFlyer = async function() {
     const sid = document.getElementById('flyerStore').value;
+    const replace = document.getElementById('flyerReplaceImg').checked;
     const items = [];
-    window.FLYER_ITEMS.forEach((_, i) => {
-      if (document.getElementById('fchk_' + i)?.checked) {
-        items.push({ product_id: document.getElementById('fpid_' + i).value, price: document.getElementById('fpr_' + i).value });
-      }
+    window.FLYER_ITEMS.forEach((it, i) => {
+      if (!document.getElementById('fchk_' + i)?.checked) return;
+      const useImg = document.getElementById('fimg_' + i)?.checked;
+      items.push({
+        product_id: document.getElementById('fpid_' + i).value,
+        price: document.getElementById('fpr_' + i).value,
+        raw_name: it.raw_name, size: it.size,
+        crop: useImg ? it.crop : '', replace_img: useImg && replace
+      });
     });
     if (!items.length) return toast('حدد صنفاً واحداً على الأقل');
     try {
-      const resp = await fetch('/api/admin/apply_flyer', {
-        method: 'POST',
-        headers: { ...H(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: sid, items })
-      });
-      const r = await resp.json();
-      if (r.error) return toast('⚠️ ' + r.error);
-      toast(`تم تحديث ${r.saved} سعر بنجاح ✅`);
+      const r = await api('/api/admin/apply_flyer', { method: 'POST', headers: ADMJ(), body: JSON.stringify({
+        store_id: sid, items, flyer_image: window.FLYER_IMG,
+        title: document.getElementById('flyerTitle').value,
+        starts: document.getElementById('flyerStart').value,
+        expires: document.getElementById('flyerExp').value
+      }) });
+      toast(`تم حفظ الباقة: ${r.saved} سعر و ${r.images} صورة ✅`);
       document.getElementById('flyerPreview').innerHTML = '';
+      document.getElementById('flyerFile').value = '';
+      window.FLYER_ITEMS = []; window.FLYER_IMG = '';
+      loadAdminFlyers();
       if (typeof boot === 'function') await boot();
     } catch (e) { toast('⚠️ ' + e.message); }
   };
 
+  window.loadAdminFlyers = async function() {
+    const box = document.getElementById('flyerList');
+    if (!box) return;
+    try {
+      const fl = await api('/api/admin/flyers', { headers: H() });
+      const today = new Date().toISOString().slice(0, 10);
+      box.innerHTML = fl.length ? fl.map(f => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed #ebe6dc">
+        <span><b>${esc(f.store)}</b> ${esc(f.title || '')} · ${f.items.length} صنف ${f.expires ? '· حتى ' + esc(f.expires) : ''} ${f.expires && f.expires < today ? '<b style="color:#b54">(منتهية)</b>' : ''}</span>
+        <button type="button" class="btn red" onclick="delFlyer(${Number(f.id)})">حذف</button></div>`).join('') : 'لا توجد باقات بعد.';
+    } catch (e) { box.textContent = '—'; }
+  };
+
+  window.delFlyer = async function(id) {
+    if (!confirm('حذف هذه الباقة؟ الأسعار الحالية لن تتغير.')) return;
+    try { await api('/api/admin/del_flyer', { method: 'POST', headers: ADMJ(), body: JSON.stringify({ flyer_id: id }) }); loadAdminFlyers(); }
+    catch (e) { toast('⚠️ ' + e.message); }
+  };
 
   setTimeout(refreshImgAdminList, 800);
 })();
@@ -925,6 +961,27 @@ async function adminDelProd(){
     await api('/api/admin/del_product', { method:'POST', headers:{...H(),'Content-Type':'application/json'}, body: JSON.stringify({ product_id: sel.value }) });
     toast('تم حذف الصنف 🗑️'); META = null; await boot(); refreshImgAdminList();
   }catch(e){ toast('⚠️ ' + e.message); }
+}
+
+async function loadOffers(){
+  const box = $('offersBody');
+  try{
+    const fl = await api('/api/flyers');
+    if(!fl.length){ box.innerHTML = '<div class="card small">لا توجد عروض سارية حالياً.</div>'; return; }
+    box.innerHTML = fl.map(f => `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div><b>${esc(f.store)}</b> ${f.title ? '· ' + esc(f.title) : ''}<br><span class="small">${f.starts ? 'من ' + esc(f.starts) + ' ' : ''}${f.expires ? 'حتى ' + esc(f.expires) : ''}</span></div>
+        ${f.image_url ? `<a href="${esc(f.image_url)}" target="_blank" rel="noopener"><img src="${esc(f.image_url)}" alt="النشرة" loading="lazy" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e0e6e2"></a>` : ''}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px">
+        ${f.items.map(it => { const p = find(it.product_id); return `<div style="border:1px solid #eef0ec;border-radius:10px;padding:8px;text-align:center">
+          ${prodThumb(it.name, p ? p.category : '', it.image_url, 64)}
+          <div style="font-size:12px;margin-top:4px">${esc(it.name)}</div>
+          <div><b>${Number(it.price).toFixed(2)}</b> ر.س ${it.prev_price && it.prev_price > it.price ? `<s class="small">${Number(it.prev_price).toFixed(2)}</s>` : ''}</div>
+          ${p ? `<button type="button" class="btn ghost" style="margin-top:4px;padding:4px 8px;font-size:12px" onclick="setSel(${Number(it.product_id)},true);toast('أُضيف للقائمة ✓')">＋ للقائمة</button>` : ''}
+        </div>`; }).join('')}
+      </div></div>`).join('');
+  }catch(e){ box.innerHTML = '<div class="card small">تعذّر تحميل العروض.</div>'; }
 }
 
  boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
