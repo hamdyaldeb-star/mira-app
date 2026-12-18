@@ -201,7 +201,7 @@ def init():
     ddl = SCHEMA.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY") if PG else SCHEMA
     for stmt in ddl.strip().split(";"):
         if stmt.strip(): c.execute(stmt)
-        extra_cols = [
+    extra_cols = [
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS name_norm TEXT",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_prod_barcode ON products(barcode)",
