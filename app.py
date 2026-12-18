@@ -1,5 +1,6 @@
 import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib, hmac, secrets, re, urllib.request, smtplib, base64
 from email.message import EmailMessage
+import gzip
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import config, db, matching
@@ -22,6 +23,12 @@ def run(sql, a=()):
     try:
         cur = c.execute(sql, a); c.commit(); return cur.lastrowid
     finally: c.close()
+
+def log_price(c, pid, sid, price, src):
+    """يسجّل السعر في التاريخ إذا اختلف عن آخر سعر مسجّل (بنفس الاتصال)."""
+    last = c.execute("select price from price_history where product_id=? and store_id=? order by id desc limit 1", (pid, sid)).fetchone()
+    if not last or abs(float(last["price"]) - float(price)) > 0.004:
+        c.execute("insert into price_history(product_id,store_id,price,source) values(?,?,?,?)", (pid, sid, float(price), src))
 
 def month_now(): return datetime.date.today().strftime("%Y-%m")
 
@@ -612,6 +619,7 @@ def expire_offers(force=False):
                 if it["prev_price"] is not None:
                     c.execute("update prices set price=?, offer=?, offer_until=NULL, updated_at=CURRENT_TIMESTAMP where product_id=? and store_id=?",
                               (it["prev_price"], it["prev_offer"] or 0, it["product_id"], it["store_id"]))
+                    log_price(c, it["product_id"], it["store_id"], it["prev_price"], "restore")
                 else:
                     c.execute("update prices set offer=0, offer_until=NULL where product_id=? and store_id=?", (it["product_id"], it["store_id"]))
                 n += 1
@@ -702,6 +710,7 @@ def apply_flyer(d):
             c.execute("""insert into prices(product_id,store_id,price,offer,source,offer_until) values(?,?,?,1,'flyer',?)
                       on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer',
                       offer_until=excluded.offer_until, updated_at=CURRENT_TIMESTAMP""", (pid, sid, pr, expires or None))
+            log_price(c, pid, sid, pr, "flyer")
             if raw_name:
                 keys = {alias_key(raw_name, size)}
                 mi = matching.build_item(raw_name, size, str(it.get("brand") or ""), str(it.get("name") or ""))
@@ -727,11 +736,33 @@ def apply_flyer(d):
         c.close()
     return {"saved": saved, "images": imgs, "created": created, "flyer_id": fid}
 
+def product_detail(pid):
+    pr = rows("select id,name,brand,size,category,unit,image_url from products where id=?", (pid,))
+    if not pr: return None
+    p = pr[0]
+    p["image_url"] = p["image_url"] if p.get("image_url") not in (None, "none") else ""
+    offers = rows("""select s.id store_id, s.name store, pr.price, pr.offer, pr.offer_until, pr.source, pr.updated_at
+                     from prices pr join stores s on s.id=pr.store_id where pr.product_id=? order by pr.price, s.name""", (pid,))
+    for o in offers:
+        o["updated"] = (o.pop("updated_at") or "")[:10]
+        o["status"] = price_status(o["updated"], o["source"]) if o["updated"] else ""
+    hist = rows("""select h.store_id, s.name store, h.price, substr(h.observed_at,1,10) day from price_history h
+                   join stores s on s.id=h.store_id where h.product_id=? order by h.id desc limit 120""", (pid,))
+    hist.reverse()
+    vals = [o["price"] for o in offers]
+    p.update({"offers": offers, "history": hist,
+              "min": min(vals) if vals else None, "max": max(vals) if vals else None,
+              "saving": round(max(vals) - min(vals), 2) if len(vals) > 1 else 0})
+    return p
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None, cookie=None):
         if not isinstance(body, (bytes, bytearray)): body = json.dumps(body, ensure_ascii=False).encode()
+        gz = len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "") and ctype.split(";")[0] in ("application/json", "text/html", "text/javascript", "text/css", "application/manifest+json", "image/svg+xml")
+        if gz: body = gzip.compress(bytes(body), 5)
         self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+        if gz: self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
         self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Frame-Options", "DENY"); self.send_header("Referrer-Policy", "same-origin")
         if ctype.startswith("application/json"): self.send_header("Cache-Control", "no-store")
         if config.PRODUCTION: self.send_header("Strict-Transport-Security", "max-age=31536000")
@@ -777,6 +808,11 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/meta":
                 return self.send(200, {"app": config.APP_NAME, "stores": rows("select * from stores"), "districts": rows("select * from districts"),
                                         "budget_cats": db.BUDGET_CATS, "products": rows("select id,name from products order by category, brand, id")})
+            if p == "/api/product":
+                try: pid = int((q.get("id", [""])[0]))
+                except ValueError: return self.send(400, {"error": "رقم الصنف غير صالح"})
+                d = product_detail(pid)
+                return self.send(200, d) if d else self.send(404, {"error": "الصنف غير موجود"})
             if p == "/api/search":
                 term = (q.get("q", [""])[0]).strip()
                 return self.send(200, search_items(term) if term else [])
@@ -913,6 +949,9 @@ class H(BaseHTTPRequestHandler):
                     pr = float(d.get("price") or 0)
                     if sid.isdigit() and 0 < pr < 5000:
                         run("INSERT INTO prices(product_id,store_id,price,offer,source) VALUES(?,?,?,0,'admin')", (pid, int(sid), pr))
+                        _c = db.conn()
+                        try: log_price(_c, pid, int(sid), pr, "admin"); _c.commit()
+                        finally: _c.close()
                 return self.send(200, {"ok": True, "id": pid})
             if p == "/api/admin/del_store":
                 if not self.admin(): return
@@ -1058,6 +1097,9 @@ class H(BaseHTTPRequestHandler):
                         return self.send(409, {"error": "السعر يبتعد أكثر من 50% عن الحالي. هل تريد قبوله رغم ذلك؟"})
                     run("""insert into prices(product_id,store_id,price,source) values(?,?,?,'community')
                       on conflict(product_id,store_id) do update set price=excluded.price, source='community', updated_at=CURRENT_TIMESTAMP""", (s["product_id"], s["store_id"], s["price"]))
+                    _c = db.conn()
+                    try: log_price(_c, s["product_id"], s["store_id"], s["price"], "community"); _c.commit()
+                    finally: _c.close()
                 run("update submissions set status=? where id=?", ("approved" if d["approve"] else "rejected", s["id"]))
                 return self.send(200, {"ok": True})
             us = self.user()

@@ -77,7 +77,7 @@ main{max-width:1100px;margin:auto;padding:2px 10px calc(var(--nav) + var(--safe)
 #nTree .p-qty{display:flex;align-items:center;justify-content:space-between;width:100%;direction:ltr;padding:2px 8px 0}
 #nTree .p-qty button{width:26px;height:26px;border-radius:50%;border:1px solid #d5cfc2;background:#fff;color:#4a453b;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #nTree .p-qty button:last-child{background:var(--g2);border-color:var(--g2);color:#fff}
-#nTree .p-qty input{width:28px;border:0;background:transparent;text-align:center;font-weight:700;font-size:13px;padding:0;margin:0;color:#1c2b26}
+#nTree .p-qty input{width:34px;border:0;background:transparent;text-align:center;font-weight:700;font-size:13px;padding:0;margin:0;color:#1c2b26}
 #nTree .p-stock{border:0;background:none;color:#8a8273;font-size:10px;padding:0;margin-top:-2px;cursor:pointer}
 
 /* الشريط السفلي */
@@ -145,6 +145,7 @@ input,select{font-size:16px!important}
  <p class="small">بتسجيلك توافق على <a href="/terms">الشروط</a> و<a href="/privacy">الخصوصية</a></p>
  <p class="small">© 2026 {{OWNER}}</p></div></div>
 
+<div id="pdModal" onclick="if(event.target===this)closeProduct()" style="display:none;position:fixed;inset:0;background:#0008;z-index:60;align-items:flex-end;justify-content:center"><div id="pdBody" style="background:#fff;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 28px"></div></div>
 <div id="rcModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:70;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:420px;text-align:center">
  <h3>🔐 رمز الاستعادة الاحتياطي</h3><p class="small">احفظه في مكان آمن. يفيدك لتعيين كلمة مرور جديدة إن تعذّر الوصول لبريدك.</p>
  <div id="rcCode" dir="ltr" style="font-size:22px;letter-spacing:2px;font-weight:700;background:#f3f8f6;padding:12px;border-radius:10px;user-select:all"></div><p>
@@ -376,6 +377,34 @@ function selectVisible(v) {
   renderTree(); renderBar();
 }
 
+function sparkline(h){
+  if(!h || h.length<2) return '';
+  const v=h.map(x=>x.price), mn=Math.min(...v), mx=Math.max(...v), W=300, H=60, r=(mx-mn)||1;
+  const pts=v.map((y,i)=>[(i/(v.length-1))*W, H-6-((y-mn)/r)*(H-14)]);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" style="display:block;margin:6px 0"><polyline fill="none" stroke="#1d6b47" stroke-width="2" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/></svg><div class="small" style="display:flex;justify-content:space-between"><span>${esc(h[0].day)} · ${h[0].price}</span><span>${esc(h[h.length-1].day)} · ${h[h.length-1].price}</span></div>`;
+}
+async function openProduct(id){
+  const m=$('pdModal'), b=$('pdBody'); m.style.display='flex'; b.innerHTML='<div class="small">جاري التحميل...</div>';
+  try{
+    const d=await api('/api/product?id='+id);
+    const name=d.name||'';
+    const hasImg=d.image_url && d.image_url!=='none';
+    const rows=(d.offers||[]).map((o,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee${i===0?';background:#f0f8f3;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':''}">
+      <div><b>${esc(o.store)}</b> ${o.offer?'🔥':''}${i===0?' <span style="background:#1d6b47;color:#fff;border-radius:8px;padding:1px 7px;font-size:11px">الأرخص</span>':''}
+      <div class="small">${o.offer&&o.offer_until?'العرض حتى '+esc(String(o.offer_until).slice(0,10))+' · ':''}آخر تحديث ${esc(o.updated||'—')}${o.status&&o.status.stale?' · <span style="color:#b45309">قد يكون قديماً</span>':''}</div></div>
+      <b style="font-size:17px">${o.price} ر.س</b></div>`).join('') || '<div class="small">لا توجد أسعار مسجلة لهذا الصنف.</div>';
+    b.innerHTML=`<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px">
+      ${hasImg?`<img src="${esc(d.image_url)}" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:12px;background:#f7f4ed">`:''}
+      <div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(name)}</div><div class="small">${esc(d.category||'')}</div></div>
+      <button class="btn" style="background:#eee;color:#333;padding:6px 12px;min-height:36px" onclick="closeProduct()">إغلاق</button></div>
+      ${d.saving>0?`<div style="background:#fff8e6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px">الفرق بين الأرخص والأغلى <b>${d.saving} ر.س</b> (${Math.round(d.saving/d.max*100)}%)</div>`:''}
+      ${rows}
+      ${d.history&&d.history.length>1?`<div style="margin-top:14px"><b>تطوّر السعر</b>${sparkline(d.history)}</div>`:''}
+      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" style="flex:1" onclick="addNeed(${d.id})">+ أضف إلى احتياجاتي</button></div>`;
+  }catch(e){ b.innerHTML='<div class="small">تعذّر تحميل بيانات الصنف.</div>'; }
+}
+function closeProduct(){ $('pdModal').style.display='none'; }
+function addNeed(id){ const p=find(id); if(p){ if(!p.selected) setSel(id,true); if(!p.qty) setF(id,'qty',1); renderTree(); renderBar(); } toast('✅ أُضيف إلى احتياجاتك'); closeProduct(); }
 function cardHtml(p) {
   const b = p.best, title = p.item || p.name || '';
   const meta = [p.brand, p.size].filter(Boolean).map(esc).join(' · ');
@@ -389,7 +418,7 @@ function cardHtml(p) {
   return `<article class="p-card ${p.selected ? '' : 'off'}" id="pc${p.id}">
      ${b && b.offer ? '<span class="p-ribbon">عرض</span>' : ''}
     <label class="p-check"><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="setSel(${p.id},this.checked)"></label>
-    ${img}<div class="p-title">${esc(title)}</div><div class="p-sub">${meta}</div>
+    <div onclick="openProduct(${p.id})" style="cursor:pointer;width:100%">${img}<div class="p-title">${esc(title)}</div></div><div class="p-sub">${meta}</div>
     <div class="p-price">${b ? `<small style="color:#678">أقل سعر:</small> <b>${b.price}</b> ر.س <span class="p-store">${esc(b.store)}</span>` : 'غير متوفر'}</div>
     ${allHtml}
     <div class="p-qty"><button onclick="bump(${p.id},'qty',-1)">−</button><input type="number" id="q${p.id}" value="${p.qty}" onchange="setF(${p.id},'qty',this.value)"><button onclick="bump(${p.id},'qty',1)">+</button></div>
@@ -1004,7 +1033,7 @@ async function loadOffers(){
   const box = $('offersBody');
   try{
     const fl = await api('/api/flyers');
-    if(!fl.length){ box.innerHTML = '<div class="card small">لا توجد عروض سارية حالياً.</div>'; return; }
+    if(!fl.length){ box.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:34px">🏷️</div><b>لا توجد عروض سارية حالياً</b><div class="small" style="margin-top:6px">ستظهر هنا عروض المتاجر فور رفع نشراتها. يمكنك مقارنة أسعار أي صنف بالضغط عليه في تبويب الاحتياجات.</div></div>'; return; }
     box.innerHTML = fl.map(f => `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div><b>${esc(f.store)}</b> ${f.title ? '· ' + esc(f.title) : ''}<br><span class="small">${f.starts ? 'من ' + esc(f.starts) + ' ' : ''}${f.expires ? 'حتى ' + esc(f.expires) : ''}</span></div>
