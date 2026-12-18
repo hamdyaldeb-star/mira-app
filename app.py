@@ -741,12 +741,12 @@ def product_detail(pid):
     if not pr: return None
     p = pr[0]
     p["image_url"] = p["image_url"] if p.get("image_url") not in (None, "none") else ""
-    offers = rows("""select s.id store_id, s.name store, pr.price, pr.offer, pr.offer_until, pr.source, pr.updated_at
+    offers = rows("""select s.id AS store_id, s.name AS store, pr.price, pr.offer, pr.offer_until, pr.source, pr.updated_at
                      from prices pr join stores s on s.id=pr.store_id where pr.product_id=? order by pr.price, s.name""", (pid,))
     for o in offers:
         o["updated"] = (o.pop("updated_at") or "")[:10]
         o["status"] = price_status(o["updated"], o["source"]) if o["updated"] else ""
-    hist = rows("""select h.store_id, s.name store, h.price, substr(h.observed_at,1,10) day from price_history h
+    hist = rows("""select h.store_id, s.name AS store, h.price, substr(h.observed_at,1,10) AS day from price_history h
                    join stores s on s.id=h.store_id where h.product_id=? order by h.id desc limit 120""", (pid,))
     hist.reverse()
     vals = [o["price"] for o in offers]
