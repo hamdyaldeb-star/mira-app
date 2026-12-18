@@ -18,11 +18,12 @@ class Wrap:
     def __init__(self, c): self.c, self.lastrowid = c, None
     def execute(self, q, p=()):
         if PG:
+            is_ignore = "or ignore" in q.lower()
             q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
             ql = q.lstrip().lower()
             is_ins = ql.startswith("insert")
             needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products", "into stores"))
-            if is_ins and "on conflict" not in ql and not needs_id:
+            if is_ins and is_ignore and "on conflict" not in ql and not needs_id:
                 q = q.rstrip(" ;") + " ON CONFLICT DO NOTHING"
             if needs_id and "returning" not in ql:
                 q = q.rstrip(" ;") + " RETURNING id"
@@ -38,9 +39,6 @@ class Wrap:
         self.lastrowid = cur.lastrowid
         return cur
 
-        cur = self.c.execute(q, p)
-        self.lastrowid = cur.lastrowid
-        return cur
 
     def commit(self): self.c.commit()
     def rollback(self): self.c.rollback()
