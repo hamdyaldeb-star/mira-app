@@ -22,7 +22,7 @@ class Wrap:
             q = q.replace("?", "%s").replace("insert or ignore", "insert").replace("INSERT OR IGNORE", "INSERT")
             ql = q.lstrip().lower()
             is_ins = ql.startswith("insert")
-            needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products", "into stores"))
+            needs_id = is_ins and any(t in ql for t in ("into households", "into users", "into districts", "into products", "into stores", "into flyers"))
             if is_ins and is_ignore and "on conflict" not in ql and not needs_id:
                 q = q.rstrip(" ;") + " ON CONFLICT DO NOTHING"
             if needs_id and "returning" not in ql:
@@ -96,6 +96,15 @@ MIGRATIONS = [
     "CREATE TABLE IF NOT EXISTS budget_items(household_id INTEGER NOT NULL, month TEXT NOT NULL, category TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY(household_id, month, category))",
     "ALTER TABLE purchases ADD COLUMN category TEXT DEFAULT 'أخرى'",
     "CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, household_id INTEGER, user_id INTEGER, action TEXT, detail TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    # باقات عروض المتاجر (النشرات) وأصنافها
+    "CREATE TABLE IF NOT EXISTS flyers(id INTEGER PRIMARY KEY, store_id INTEGER NOT NULL, title TEXT, image_blob TEXT, starts TEXT, expires TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE INDEX IF NOT EXISTS idx_flyers_store ON flyers(store_id, expires)",
+    "CREATE TABLE IF NOT EXISTS flyer_items(id INTEGER PRIMARY KEY, flyer_id INTEGER NOT NULL, product_id INTEGER NOT NULL, raw_name TEXT, size TEXT, price REAL NOT NULL, prev_price REAL, prev_offer INTEGER, restored INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS idx_fi_flyer ON flyer_items(flyer_id)",
+    # ذاكرة الربط: اسم الصنف كما يظهر في النشرات -> الصنف في مِيرة
+    "CREATE TABLE IF NOT EXISTS product_aliases(alias TEXT PRIMARY KEY, product_id INTEGER NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    # تاريخ انتهاء العرض على السعر
+    "ALTER TABLE prices ADD COLUMN offer_until TEXT",
 ]
 
 BUDGET_CATS = [
