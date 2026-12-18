@@ -2,7 +2,7 @@ import json, csv, io, math, os, mimetypes, datetime, time, collections, hashlib,
 from email.message import EmailMessage
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-import config, db
+import config, db, matching
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 HITS = collections.defaultdict(list)
@@ -569,7 +569,15 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def alias_key(raw_name, size=""):
     """مفتاح موحّد لاسم الصنف كما يظهر في النشرة، لتذكّر ربطه بالصنف في مِيرة."""
-    return re.sub(r"\s+", " ", db.norm_text(f"{raw_name or ''} {size or ''}")).strip()[:200]
+    return matching.alias_raw(raw_name, size)
+
+def catalog_categories():
+    cats = [r["category"] for r in rows("select distinct category from products where category is not null and category<>'' order by category")]
+    return cats or ["أخرى"]
+
+def category_kind(cat):
+    r = rows("select kind, count(*) n from products where category=? group by kind order by n desc limit 1", (cat,))
+    return r[0]["kind"] if r else "monthly"
 
 def clean_date(v):
     v = str(v or "").strip()[:10]
@@ -584,20 +592,6 @@ def clean_box(b):
     if len(b) != 4 or b[2] <= b[0] or b[3] <= b[1]:
         return None
     return b
-
-def guess_product(raw_name, size, prods, aliases):
-    """يرجع (رقم الصنف، طريقة الربط). يبدأ بذاكرة الربط ثم بالتخمين بالكلمات."""
-    key = alias_key(raw_name, size)
-    if key in aliases:
-        return aliases[key], "alias"
-    words = [w for w in db.norm_text(f"{raw_name} {size}").split() if len(w) > 1]
-    best_id, best_score = "", 0
-    for prod in prods:
-        pn = prod.get("name_norm") or db.norm_text(prod["name"])
-        score = sum(1 for w in words if w in pn)
-        if score > best_score:
-            best_score, best_id = score, prod["id"]
-    return (best_id, "guess") if best_score >= 1 else ("", "")
 
 _LAST_EXPIRE = [0.0]
 def expire_offers(force=False):
@@ -660,20 +654,45 @@ def apply_flyer(d):
     try:
         fid = c.execute("insert into flyers(store_id, title, image_blob, starts, expires) values(?,?,?,?,?)",
                         (sid, title, flyer_img or None, starts or None, expires or None)).lastrowid
+        cats = catalog_categories(); created = 0
         for it in (d.get("items") or [])[:300]:
-            pid = str(it.get("product_id") or "").strip()
-            if not pid.isdigit(): continue
-            pid = int(pid)
             try:
                 pr = round(float(it.get("price") or 0), 2)
             except Exception:
                 continue
             if pr <= 0 or pr > 100000: continue
-            if not c.execute("select 1 from products where id=?", (pid,)).fetchone(): continue
             raw_name, size = str(it.get("raw_name") or "")[:120], str(it.get("size") or "")[:40]
+            pid = str(it.get("product_id") or "").strip()
+            nw = it.get("new") if pid == "new" else None
+            if nw:
+                # إضافة صنف جديد بتنسيق مِيرة: «الماركة النوع الحجم»
+                nb, ni, nz = str(nw.get("brand") or "").strip()[:50], str(nw.get("item") or "").strip()[:80], str(nw.get("size") or "").strip()[:40]
+                ncat = str(nw.get("category") or "").strip()
+                if ncat not in cats: ncat = "أخرى"
+                if len(ni) < 2: continue
+                pname = matching.full_name(nb, ni, nz)
+                ex = c.execute("select id from products where name=? or name_norm=?", (pname, db.norm_text(pname))).fetchone()
+                if ex:
+                    pid = ex["id"]
+                else:
+                    pid = c.execute("insert into products(name,unit,kind,qty_month,health,category,brand,size) values(?,?,?,1,'yellow',?,?,?)",
+                                    (pname, nz, category_kind(ncat), ncat, nb or None, nz or None)).lastrowid
+                    c.execute("update products set name_norm=? where id=?", (db.norm_text(pname), pid))
+                    created += 1
+            elif pid.isdigit():
+                pid = int(pid)
+            else:
+                continue
+            if not c.execute("select 1 from products where id=?", (pid,)).fetchone(): continue
             old = c.execute("select price, offer from prices where product_id=? and store_id=?", (pid, sid)).fetchone()
             # لا نحفظ سعر عرض سابق كسعر أصلي
             prev = old["price"] if old and not old["offer"] else None
+            try:
+                op = round(float(it.get("old_price") or 0), 2)
+            except Exception:
+                op = 0
+            if prev is None and op > pr:
+                prev = op   # السعر قبل العرض كما هو مكتوب في النشرة
             if old and old["offer"]:
                 last = c.execute("select fi.prev_price from flyer_items fi join flyers f on f.id=fi.flyer_id "
                                  "where fi.product_id=? and f.store_id=? and fi.prev_price is not null order by fi.id desc limit 1", (pid, sid)).fetchone()
@@ -684,9 +703,13 @@ def apply_flyer(d):
                       on conflict(product_id,store_id) do update set price=excluded.price, offer=1, source='flyer',
                       offer_until=excluded.offer_until, updated_at=CURRENT_TIMESTAMP""", (pid, sid, pr, expires or None))
             if raw_name:
-                c.execute("""insert into product_aliases(alias, product_id) values(?,?)
-                          on conflict(alias) do update set product_id=excluded.product_id, updated_at=CURRENT_TIMESTAMP""",
-                          (alias_key(raw_name, size), pid))
+                keys = {alias_key(raw_name, size)}
+                mi = matching.build_item(raw_name, size, str(it.get("brand") or ""), str(it.get("name") or ""))
+                if mi["tokens"]:
+                    keys.add(matching.signature(mi["brand"], mi["tokens"], mi["z"]))
+                for k in keys:
+                    c.execute("""insert into product_aliases(alias, product_id) values(?,?)
+                              on conflict(alias) do update set product_id=excluded.product_id, updated_at=CURRENT_TIMESTAMP""", (k, pid))
             crop = str(it.get("crop") or "").strip()
             if crop.startswith("data:image/") and len(crop) <= MAX_CROP_IMG:
                 force = bool(it.get("replace_img"))
@@ -702,7 +725,7 @@ def apply_flyer(d):
         c.rollback(); raise
     finally:
         c.close()
-    return {"saved": saved, "images": imgs, "flyer_id": fid}
+    return {"saved": saved, "images": imgs, "created": created, "flyer_id": fid}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -933,12 +956,28 @@ class H(BaseHTTPRequestHandler):
                 b64 = (d.get("image_b64") or "").split(",")[-1]
                 mime = d.get("mime") or "image/jpeg"
                 if not b64: return self.send(400, {"error": "اختر صورة النشرة أولاً"})
-                prods = rows("SELECT id, name, brand, size, name_norm FROM products")
+                prods = rows("SELECT id, name, brand, size, category FROM products ORDER BY id")
+                catalog = matching.prepare_catalog(prods)
+                cats = catalog_categories()
                 aliases = {r["alias"]: r["product_id"] for r in rows("SELECT alias, product_id FROM product_aliases")}
-                prompt = ("Extract all grocery items and prices from this Saudi flyer image. Return ONLY a JSON array of objects with keys: "
-                          "raw_name (as written, Arabic preferred), size, price (number, the offer price), confidence (0 to 1), "
-                          "expires (YYYY-MM-DD or empty string), box_2d ([ymin, xmin, ymax, xmax] of the product photo only, "
-                          "normalized 0-1000, or empty array if there is no photo).")
+                brands = sorted({p["brand"] for p in prods if p.get("brand")})
+                cat_lines = "\n".join(f'{p["id"]}|{p["brand"] or ""}|{p["name"]}|{p["size"] or ""}' for p in prods)[:30000]
+                prompt = (
+                    "You read Saudi supermarket offer flyers. Extract EVERY product with a price. "
+                    "Return ONLY a JSON array. Each object has keys: "
+                    "raw_name (full product text as written, Arabic preferred), "
+                    "brand (Arabic; if it is one of KNOWN_BRANDS use that exact spelling; empty if store/unbranded), "
+                    "name (product type and variant WITHOUT brand and WITHOUT size, Arabic, e.g. 'حليب كامل الدسم'), "
+                    "size (e.g. '1 لتر', '500 جم', '12×600 مل', '30 حبة'; empty if not shown), "
+                    "price (number, offer price), old_price (number, price before discount if shown, else 0), "
+                    "category (one of CATEGORIES exactly), "
+                    "match_id (id from CATALOG only if it is EXACTLY the same product: same brand, same type/variant, same size; else 0), "
+                    "confidence (0-1), expires (YYYY-MM-DD or empty), "
+                    "box_2d ([ymin,xmin,ymax,xmax] of the product photo only, normalized 0-1000, or [] if none).\n"
+                    "KNOWN_BRANDS: " + "، ".join(brands) + "\n"
+                    "CATEGORIES: " + "، ".join(cats) + "\n"
+                    "CATALOG (id|brand|name|size):\n" + cat_lines
+                )
                 payload = json.dumps({
                     "contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}],
                     "generationConfig": {"response_mime_type": "application/json", "temperature": 0.1}
@@ -962,15 +1001,23 @@ class H(BaseHTTPRequestHandler):
                         continue
                     if pr <= 0:
                         continue
-                    pid_guess, how = guess_product(rn, sz, prods, aliases)
+                    mi = matching.build_item(rn, sz, str(item.get("brand") or ""), str(item.get("name") or ""), catalog)
+                    m = matching.match_item(mi, catalog, aliases, item.get("match_id") or None)
+                    try:
+                        op = round(float(item.get("old_price") or 0), 2)
+                    except Exception:
+                        op = 0
                     results.append({
-                        "raw_name": rn, "size": sz, "price": pr,
+                        "raw_name": rn, "size": sz, "brand": mi["brand"], "name": str(item.get("name") or "")[:80],
+                        "price": pr, "old_price": op if op > pr else 0,
                         "confidence": round(float(item.get("confidence") or 0.8), 2),
                         "expires": clean_date(item.get("expires")),
                         "box": clean_box(item.get("box_2d") or []),
-                        "product_id": pid_guess, "matched_by": how
+                        "status": m["status"], "product_id": m["product_id"], "score": m["score"],
+                        "reasons": m["reasons"], "candidates": m["candidates"][:3],
+                        "new": matching.suggest_new(mi, item, cats),
                     })
-                return self.send(200, {"items": results})
+                return self.send(200, {"items": results, "categories": cats})
 
             if p == "/api/admin/apply_flyer":
                 if not self.admin(): return
